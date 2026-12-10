@@ -1,0 +1,65 @@
+//! `AppError` – Fehler an der Command-Grenze. Serialisiert zu `{ code, message }`
+//! mit deutscher, nutzerfreundlicher Nachricht.
+
+use serde::ser::SerializeStruct;
+use serde::{Serialize, Serializer};
+
+use crate::config::ConfigError;
+use crate::db::DbError;
+use crate::library::LibraryError;
+
+#[derive(Debug, thiserror::Error)]
+pub enum AppError {
+    #[error("Es ist keine Bibliothek geöffnet.")]
+    NoLibrary,
+    #[error(transparent)]
+    Library(#[from] LibraryError),
+    #[error(transparent)]
+    Db(#[from] DbError),
+    #[error(transparent)]
+    Config(#[from] ConfigError),
+    #[error("Interner Fehler: {0}")]
+    Internal(String),
+}
+
+impl AppError {
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::NoLibrary => "no_library",
+            Self::Library(LibraryError::NotADirectory(_)) => "invalid_library_path",
+            Self::Library(LibraryError::FormatTooNew { .. }) => "library_too_new",
+            Self::Library(LibraryError::InvalidLibraryJson { .. }) => "library_corrupt",
+            Self::Library(LibraryError::Io { .. }) => "io",
+            Self::Library(LibraryError::Db(_)) | Self::Db(_) => "database",
+            Self::Config(_) => "settings",
+            Self::Internal(_) => "internal",
+        }
+    }
+}
+
+impl Serialize for AppError {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut s = serializer.serialize_struct("AppError", 2)?;
+        s.serialize_field("code", self.code())?;
+        s.serialize_field("message", &self.to_string())?;
+        s.end()
+    }
+}
+
+impl From<tauri::Error> for AppError {
+    fn from(e: tauri::Error) -> Self {
+        Self::Internal(e.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn serializes_code_and_message() {
+        let json = serde_json::to_value(AppError::NoLibrary).unwrap();
+        assert_eq!(json["code"], "no_library");
+        assert_eq!(json["message"], "Es ist keine Bibliothek geöffnet.");
+    }
+}

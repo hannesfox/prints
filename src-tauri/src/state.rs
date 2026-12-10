@@ -1,0 +1,199 @@
+//! Globaler App-Zustand: Einstellungen + aktuell geöffnete Bibliothek.
+//! Ohne Tauri testbar; das Speichern der Einstellungen übernimmt die Command-Schicht.
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, RwLock};
+
+use serde::Serialize;
+
+use crate::config::{Settings, SettingsPatch};
+use crate::error::AppError;
+use crate::library::{importer, LibraryError, LibraryLayout, LibraryService};
+
+/// Vorschau vor dem Import (Ersteinrichtung / Ordnerwechsel).
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportPreview {
+    pub library_path: String,
+    /// Anzahl unterstützter Dateien im Ordner.
+    pub file_count: u64,
+    /// Gab es schon eine `.printvault`-Bibliothek in diesem Ordner?
+    pub existing_library: bool,
+    pub project_count: u64,
+}
+
+/// Zustand der Bibliothek für die UI.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryStatus {
+    pub library_path: Option<String>,
+    pub library_id: Option<String>,
+    pub project_count: u64,
+    /// Fehlermeldung, falls die konfigurierte Bibliothek nicht geöffnet werden konnte.
+    pub error: Option<String>,
+}
+
+pub struct AppState {
+    settings: Mutex<Settings>,
+    library: RwLock<Option<Arc<LibraryService>>>,
+    open_error: Mutex<Option<String>>,
+}
+
+fn poisoned() -> AppError {
+    AppError::Internal("Zustand nach einem früheren Fehler blockiert".into())
+}
+
+impl AppState {
+    pub fn new(settings: Settings) -> Self {
+        Self {
+            settings: Mutex::new(settings),
+            library: RwLock::new(None),
+            open_error: Mutex::new(None),
+        }
+    }
+
+    /// Öffnet beim Start die zuletzt verwendete Bibliothek. Fehler werden gemerkt
+    /// und über `status()` an die UI gemeldet, brechen den Start aber nicht ab.
+    pub fn open_configured_library(&self) {
+        let path = match self.settings() {
+            Ok(s) => s.library_path,
+            Err(_) => None,
+        };
+        let Some(path) = path else { return };
+        let result = LibraryService::open(&path);
+        let (lib, err) = match result {
+            Ok(lib) => (Some(Arc::new(lib)), None),
+            Err(e) => {
+                tracing::error!(path = %path.display(), error = %e, "Bibliothek konnte nicht geöffnet werden");
+                (None, Some(e.to_string()))
+            }
+        };
+        if let Ok(mut slot) = self.library.write() {
+            *slot = lib;
+        }
+        if let Ok(mut slot) = self.open_error.lock() {
+            *slot = err;
+        }
+    }
+
+    pub fn settings(&self) -> Result<Settings, AppError> {
+        Ok(self.settings.lock().map_err(|_| poisoned())?.clone())
+    }
+
+    pub fn update_settings(&self, patch: SettingsPatch) -> Result<Settings, AppError> {
+        let mut s = self.settings.lock().map_err(|_| poisoned())?;
+        s.apply(patch);
+        Ok(s.clone())
+    }
+
+    pub fn library(&self) -> Result<Arc<LibraryService>, AppError> {
+        self.library
+            .read()
+            .map_err(|_| poisoned())?
+            .clone()
+            .ok_or(AppError::NoLibrary)
+    }
+
+    /// Öffnet den Ordner als Bibliothek, ersetzt die bisherige und merkt den Pfad
+    /// in den Einstellungen. Der Import selbst startet hier noch nicht.
+    pub fn set_library_path(
+        &self,
+        path: &Path,
+        create_if_missing: bool,
+    ) -> Result<(ImportPreview, Settings), AppError> {
+        if create_if_missing && !path.exists() {
+            std::fs::create_dir_all(path).map_err(|source| LibraryError::Io {
+                path: path.to_path_buf(),
+                source,
+            })?;
+        }
+        let existing_library = LibraryLayout::new(path).exists();
+        let lib = LibraryService::open(path)?;
+        let preview = ImportPreview {
+            library_path: path_string(lib.root()),
+            file_count: importer::count_candidates(lib.root()),
+            existing_library,
+            project_count: lib.project_count()?,
+        };
+
+        *self.library.write().map_err(|_| poisoned())? = Some(Arc::new(lib));
+        *self.open_error.lock().map_err(|_| poisoned())? = None;
+        let settings = {
+            let mut s = self.settings.lock().map_err(|_| poisoned())?;
+            s.library_path = Some(PathBuf::from(path));
+            s.clone()
+        };
+        Ok((preview, settings))
+    }
+
+    pub fn status(&self) -> Result<LibraryStatus, AppError> {
+        let error = self.open_error.lock().map_err(|_| poisoned())?.clone();
+        match self.library() {
+            Ok(lib) => Ok(LibraryStatus {
+                library_path: Some(path_string(lib.root())),
+                library_id: Some(lib.info().library_id.clone()),
+                project_count: lib.project_count()?,
+                error,
+            }),
+            Err(AppError::NoLibrary) => Ok(LibraryStatus {
+                library_path: self.settings()?.library_path.as_deref().map(path_string),
+                library_id: None,
+                project_count: 0,
+                error,
+            }),
+            Err(e) => Err(e),
+        }
+    }
+}
+
+fn path_string(p: &Path) -> String {
+    p.to_string_lossy().into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn set_library_path_opens_and_counts() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("Benchy.3mf"), b"x").unwrap();
+        let state = AppState::new(Settings::default());
+        assert!(matches!(state.library(), Err(AppError::NoLibrary)));
+
+        let (preview, settings) = state.set_library_path(dir.path(), false).unwrap();
+        assert_eq!(preview.file_count, 1);
+        assert!(!preview.existing_library);
+        assert_eq!(settings.library_path.as_deref(), Some(dir.path()));
+        assert!(state.library().is_ok());
+
+        let (again, _) = state.set_library_path(dir.path(), false).unwrap();
+        assert!(again.existing_library);
+    }
+
+    #[test]
+    fn set_library_path_creates_folder_only_when_asked() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("3D-Druck");
+        let state = AppState::new(Settings::default());
+        assert!(state.set_library_path(&target, false).is_err());
+        assert!(!target.exists());
+        state.set_library_path(&target, true).unwrap();
+        assert!(target.join(".printvault/library.db").is_file());
+    }
+
+    #[test]
+    fn configured_library_that_vanished_reports_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let settings = Settings {
+            library_path: Some(dir.path().join("weg")),
+            ..Settings::default()
+        };
+        let state = AppState::new(settings);
+        state.open_configured_library();
+        let status = state.status().unwrap();
+        assert!(status.error.is_some());
+        assert!(status.library_id.is_none());
+    }
+}

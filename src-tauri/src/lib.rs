@@ -1,0 +1,50 @@
+//! PrintVault – Bibliothek für 3D-Druckdateien.
+
+pub mod commands;
+pub mod config;
+pub mod db;
+pub mod error;
+pub mod formats;
+pub mod library;
+pub mod state;
+
+use tauri::Manager;
+use tauri_plugin_log::{Target, TargetKind};
+
+use crate::state::AppState;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(
+            tauri_plugin_log::Builder::new()
+                .targets([
+                    Target::new(TargetKind::Stdout),
+                    Target::new(TargetKind::LogDir {
+                        file_name: Some("printvault".into()),
+                    }),
+                    Target::new(TargetKind::Webview),
+                ])
+                .level(log::LevelFilter::Info)
+                .build(),
+        )
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_store::Builder::new().build())
+        .setup(|app| {
+            let settings = config::load(app.handle());
+            let state = AppState::new(settings);
+            state.open_configured_library();
+            app.manage(state);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::get_settings,
+            commands::update_settings,
+            commands::set_library_path,
+            commands::get_library_status,
+        ])
+        .run(tauri::generate_context!())
+        // Ohne laufende Tauri-Runtime kann die App nicht sinnvoll weiterarbeiten.
+        .expect("Fehler beim Starten von PrintVault");
+}
