@@ -6,6 +6,7 @@ pub mod db;
 pub mod error;
 pub mod formats;
 pub mod library;
+pub mod slicer;
 pub mod state;
 pub mod tasks;
 pub mod thumbnails;
@@ -61,6 +62,12 @@ pub fn run() {
             commands::get_version_meta,
             commands::read_model_bytes,
             commands::forget_missing_file,
+            commands::list_slicers,
+            commands::add_custom_slicer,
+            commands::remove_slicer,
+            commands::open_in_slicer,
+            commands::open_version_in_slicer,
+            commands::reveal_in_file_manager,
             commands::start_import,
             commands::rescan_library,
             commands::list_versions,

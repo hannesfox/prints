@@ -7,12 +7,13 @@ import { useImportStore } from "@/store/import";
 import { t } from "@/i18n/de";
 import { FilesStep } from "./FilesStep";
 import { FolderStep } from "./FolderStep";
+import { SlicerStep } from "./SlicerStep";
 import { WizardFrame } from "./WizardFrame";
 
-type Step = "welcome" | "folder" | "files" | "done";
-const STEPS: Step[] = ["welcome", "folder", "files", "done"];
+type Step = "welcome" | "folder" | "files" | "slicer" | "done";
+const STEPS: Step[] = ["welcome", "folder", "files", "slicer", "done"];
 
-/** Ersteinrichtung: Willkommen → Ordner → Dateien → Fertig. */
+/** Ersteinrichtung: Willkommen → Ordner → Dateien → Slicer → Fertig. */
 export function FirstRunWizard() {
   const [step, setStep] = useState<Step>("welcome");
   const [preview, setPreview] = useState<ImportPreview | null>(null);
@@ -42,9 +43,13 @@ export function FirstRunWizard() {
         total={total}
         preview={preview}
         onBack={() => setStep("folder")}
-        onNext={() => setStep("done")}
+        onNext={() => setStep("slicer")}
       />
     );
+  }
+
+  if (step === "slicer") {
+    return <SlicerStep step={index} total={total} onBack={() => setStep("files")} onNext={() => setStep("done")} />;
   }
 
   if (step === "done") {

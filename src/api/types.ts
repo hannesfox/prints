@@ -9,9 +9,19 @@ export interface Settings {
   maxVersionsPerFile: number;
   rescanIntervalMinutes: number;
   importSubfoldersAsProjects: boolean;
+  customSlicers: CustomSlicer[];
+  /** Dateityp → Slicer-ID */
+  defaultSlicers: Partial<Record<FileKind, string>>;
 }
 
-export type SettingsPatch = Partial<Omit<Settings, "libraryPath">>;
+export interface CustomSlicer {
+  id: string;
+  name: string;
+  path: string;
+}
+
+/** Eigene Slicer werden über eigene Commands verwaltet. */
+export type SettingsPatch = Partial<Omit<Settings, "libraryPath" | "customSlicers">>;
 
 export interface ImportPreview {
   libraryPath: string;
@@ -208,3 +218,16 @@ export interface ProjectDetail {
 }
 
 export type VersionMeta = Record<string, string>;
+
+// ── Slicer ────────────────────────────────────────────────────────────────
+
+export type LaunchKind = "direct" | "macOpenApp" | "flatpak";
+
+export interface SlicerInfo {
+  /** "bambu" | "orca" | "prusa" | "custom-<uuid>" */
+  id: string;
+  name: string;
+  path: string;
+  launch: LaunchKind;
+  detected: boolean;
+}

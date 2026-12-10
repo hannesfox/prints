@@ -121,6 +121,44 @@ impl LibraryService {
         Ok(path)
     }
 
+    /// Arbeitskopie und Typ einer Datei.
+    pub fn file_target(&self, file_id: &str) -> Result<(PathBuf, String), LibraryError> {
+        let conn = self.db.conn()?;
+        let loc = queries::file_location(&conn, file_id)?
+            .ok_or_else(|| VcsError::FileNotFound(file_id.to_string()))?;
+        let kind: String =
+            conn.query_row("SELECT kind FROM files WHERE id = ?1", [file_id], |r| {
+                r.get(0)
+            })?;
+        Ok((self.layout.root().join(loc.relative_path()), kind))
+    }
+
+    /// Dateityp der Datei, zu der eine Version gehört.
+    pub fn version_kind(&self, version_id: &str) -> Result<String, LibraryError> {
+        let conn = self.db.conn()?;
+        let v = history::get_version(&conn, version_id)?;
+        Ok(
+            conn.query_row("SELECT kind FROM files WHERE id = ?1", [&v.file_id], |r| {
+                r.get(0)
+            })?,
+        )
+    }
+
+    /// Absoluter Pfad des Projektordners.
+    pub fn project_folder(&self, project_id: &str) -> Result<PathBuf, LibraryError> {
+        let folder: String = self
+            .db
+            .conn()?
+            .query_row(
+                "SELECT folder_name FROM projects WHERE id = ?1",
+                [project_id],
+                |r| r.get(0),
+            )
+            .optional()?
+            .ok_or_else(|| LibraryError::ProjectNotFound(project_id.to_string()))?;
+        Ok(self.layout.root().join(folder))
+    }
+
     /// Fehlende Datei aus der Bibliothek entfernen (Soft-Delete). Der Verlauf
     /// bleibt in der DB und im Object-Store erhalten; nur erlaubt, wenn die
     /// Arbeitskopie tatsächlich fehlt – so wird nie eine Nutzerdatei gelöscht.

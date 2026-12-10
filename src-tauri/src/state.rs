@@ -11,6 +11,7 @@ use serde::Serialize;
 use crate::config::{Settings, SettingsPatch};
 use crate::error::AppError;
 use crate::library::{importer, LibraryError, LibraryLayout, LibraryService};
+use crate::slicer::{self, CustomSlicer, Fs, SlicerInfo};
 use crate::watcher::WatcherHandle;
 
 /// Vorschau vor dem Import (Ersteinrichtung / Ordnerwechsel).
@@ -45,6 +46,8 @@ pub struct AppState {
     last_focus_rescan: Mutex<Option<Instant>>,
     analysis_running: AtomicBool,
     analysis_again: AtomicBool,
+    /// Zwischengespeicherte Slicer-Erkennung
+    detected_slicers: Mutex<Option<Vec<SlicerInfo>>>,
 }
 
 /// Markiert einen laufenden Import; gibt die Sperre beim Verwerfen frei.
@@ -71,6 +74,7 @@ impl AppState {
             last_focus_rescan: Mutex::new(None),
             analysis_running: AtomicBool::new(false),
             analysis_again: AtomicBool::new(false),
+            detected_slicers: Mutex::new(None),
         }
     }
 
@@ -131,6 +135,74 @@ impl AppState {
             *last = Some(Instant::now());
         }
         due
+    }
+
+    // ── Slicer ───────────────────────────────────────────────────────────
+
+    /// Erkannte + eigene Slicer. `refresh` erzwingt eine neue Erkennung.
+    pub fn slicers(&self, fs: &dyn Fs, refresh: bool) -> Result<Vec<SlicerInfo>, AppError> {
+        let detected = {
+            let mut cache = self.detected_slicers.lock().map_err(|_| poisoned())?;
+            if refresh || cache.is_none() {
+                *cache = Some(slicer::detect(fs));
+            }
+            cache.clone().unwrap_or_default()
+        };
+        Ok(slicer::all_slicers(
+            detected,
+            &self.settings()?.custom_slicers,
+        ))
+    }
+
+    /// Fügt einen eigenen Slicer hinzu (Pfad wird geprüft).
+    pub fn add_custom_slicer(
+        &self,
+        path: &Path,
+        name: &str,
+    ) -> Result<(SlicerInfo, Settings), AppError> {
+        slicer::validate_custom_path(path)?;
+        let name = match name.trim() {
+            "" => path
+                .file_stem()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_else(|| path_string(path)),
+            n => n.to_string(),
+        };
+        let custom = CustomSlicer {
+            id: format!("custom-{}", uuid::Uuid::new_v4()),
+            name,
+            path: path.to_path_buf(),
+        };
+        let settings = {
+            let mut s = self.settings.lock().map_err(|_| poisoned())?;
+            s.custom_slicers.push(custom.clone());
+            s.clone()
+        };
+        let info = slicer::all_slicers(Vec::new(), &[custom]).remove(0);
+        Ok((info, settings))
+    }
+
+    /// Entfernt einen eigenen Slicer (erkannte lassen sich nicht entfernen).
+    pub fn remove_slicer(&self, id: &str) -> Result<Settings, AppError> {
+        let mut s = self.settings.lock().map_err(|_| poisoned())?;
+        s.custom_slicers.retain(|c| c.id != id);
+        s.default_slicers.retain(|_, v| v != id);
+        Ok(s.clone())
+    }
+
+    /// Öffnet `file` im passenden Slicer.
+    pub fn launch_slicer(
+        &self,
+        fs: &dyn Fs,
+        file: &Path,
+        kind: &str,
+        slicer_id: Option<&str>,
+    ) -> Result<(), AppError> {
+        let list = self.slicers(fs, false)?;
+        let defaults = self.settings()?.default_slicers;
+        let chosen = slicer::resolve(&list, &defaults, kind, slicer_id)?;
+        slicer::launch(chosen, file)?;
+        Ok(())
     }
 
     /// Fordert einen Analyse-Durchlauf an. `true` = der Aufrufer soll den
@@ -302,6 +374,42 @@ mod tests {
         assert_eq!(p.file_count, 1);
         assert!(!dir.path().join(".printvault").exists());
         assert!(state.preview_library(&dir.path().join("weg")).is_err());
+    }
+
+    #[test]
+    fn custom_slicers_are_added_and_removed_with_their_defaults() {
+        let dir = tempfile::tempdir().unwrap();
+        let bin = dir.path().join("superslicer");
+        fs::write(&bin, b"x").unwrap();
+        let state = AppState::new(Settings::default());
+        let (info, settings) = state.add_custom_slicer(&bin, "  ").unwrap();
+        assert_eq!(info.name, "superslicer");
+        assert!(!info.detected);
+        assert_eq!(settings.custom_slicers.len(), 1);
+        state
+            .update_settings(crate::config::SettingsPatch {
+                default_slicers: Some(
+                    [
+                        ("stl".to_string(), info.id.clone()),
+                        ("gcode".to_string(), "x".into()),
+                    ]
+                    .into(),
+                ),
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(
+            state.settings().unwrap().default_slicers.len(),
+            1,
+            "unbekannte Typen verworfen"
+        );
+        let fs = crate::slicer::tests::MockFs::default();
+        assert_eq!(state.slicers(&fs, true).unwrap().len(), 1);
+        let s = state.remove_slicer(&info.id).unwrap();
+        assert!(s.custom_slicers.is_empty() && s.default_slicers.is_empty());
+        assert!(state
+            .add_custom_slicer(&dir.path().join("fehlt"), "x")
+            .is_err());
     }
 
     #[test]

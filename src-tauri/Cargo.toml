@@ -31,6 +31,7 @@ rusqlite = { version = "0.44", features = ["bundled"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 walkdir = "2"
+which = "8"
 quick-xml = "0.42"
 stl_io = "0.11"
 blake3 = "1"
@@ -48,3 +49,6 @@ lto = true
 opt-level = 3
 panic = "abort"
 strip = true
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"

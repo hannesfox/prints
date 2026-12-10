@@ -10,6 +10,7 @@ use crate::error::AppError;
 use crate::library::detail::ProjectDetail;
 use crate::library::importer::ImportOptions;
 use crate::library::projects::{Page, ProjectQuery, ProjectSummary};
+use crate::slicer::{RealFs, SlicerInfo};
 use crate::state::{AppState, ImportPreview, LibraryStatus};
 use crate::tasks;
 use crate::vcs::gc::{GcReport, StorageStats};
@@ -215,4 +216,104 @@ pub async fn forget_missing_file(app: AppHandle, file_id: String) -> Result<(), 
     .await?;
     tasks::emit_library_changed(&app, vec![project_id]);
     Ok(())
+}
+
+// ── Slicer ───────────────────────────────────────────────────────────────
+
+#[tauri::command]
+pub async fn list_slicers(
+    app: AppHandle,
+    refresh: Option<bool>,
+) -> Result<Vec<SlicerInfo>, AppError> {
+    blocking(&app, move |s| s.slicers(&RealFs, refresh.unwrap_or(false))).await
+}
+
+#[tauri::command]
+pub async fn add_custom_slicer(
+    app: AppHandle,
+    path: PathBuf,
+    name: String,
+) -> Result<SlicerInfo, AppError> {
+    let (info, settings) = blocking(&app, move |s| s.add_custom_slicer(&path, &name)).await?;
+    config::save(&app, &settings)?;
+    Ok(info)
+}
+
+#[tauri::command]
+pub async fn remove_slicer(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<(), AppError> {
+    let settings = state.remove_slicer(&id)?;
+    config::save(&app, &settings)?;
+    Ok(())
+}
+
+/// Öffnet die Arbeitskopie im Slicer; dort Gespeichertes wird über den Watcher versioniert.
+#[tauri::command]
+pub async fn open_in_slicer(
+    app: AppHandle,
+    file_id: String,
+    slicer_id: Option<String>,
+) -> Result<(), AppError> {
+    blocking(&app, move |s| {
+        let (path, kind) = s.library()?.file_target(&file_id)?;
+        if !path.is_file() {
+            let name = path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            return Err(AppError::WorkingCopyMissing(name));
+        }
+        s.launch_slicer(&RealFs, &path, &kind, slicer_id.as_deref())
+    })
+    .await
+}
+
+/// Öffnet eine Kopie einer (älteren) Version – Änderungen daran werden nicht versioniert.
+#[tauri::command]
+pub async fn open_version_in_slicer(
+    app: AppHandle,
+    version_id: String,
+    slicer_id: Option<String>,
+) -> Result<(), AppError> {
+    blocking(&app, move |s| {
+        let lib = s.library()?;
+        let kind = lib.version_kind(&version_id)?;
+        let copy = lib.preview_copy(&version_id)?;
+        s.launch_slicer(&RealFs, &copy, &kind, slicer_id.as_deref())
+    })
+    .await
+}
+
+/// Projektordner bzw. Datei im Explorer/Finder/Dateimanager zeigen.
+#[tauri::command]
+pub async fn reveal_in_file_manager(
+    app: AppHandle,
+    project_id: Option<String>,
+    file_id: Option<String>,
+) -> Result<(), AppError> {
+    let path = blocking(&app, move |s| {
+        let lib = s.library()?;
+        if let Some(file_id) = file_id {
+            let (path, _) = lib.file_target(&file_id)?;
+            if path.exists() {
+                return Ok(path);
+            }
+            // Fehlt die Datei, wenigstens den Ordner zeigen.
+            if let Some(dir) = path.parent().filter(|d| d.is_dir()) {
+                return Ok(dir.to_path_buf());
+            }
+        }
+        match project_id {
+            Some(id) => Ok(lib.project_folder(&id)?),
+            None => Err(AppError::Reveal("Kein Ziel angegeben".into())),
+        }
+    })
+    .await?;
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .reveal_item_in_dir(&path)
+        .map_err(|e| AppError::Reveal(e.to_string()))
 }

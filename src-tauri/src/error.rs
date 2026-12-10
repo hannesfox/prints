@@ -7,6 +7,7 @@ use serde::{Serialize, Serializer};
 use crate::config::ConfigError;
 use crate::db::DbError;
 use crate::library::LibraryError;
+use crate::slicer::SlicerError;
 use crate::vcs::VcsError;
 
 #[derive(Debug, thiserror::Error)]
@@ -21,6 +22,12 @@ pub enum AppError {
     Config(#[from] ConfigError),
     #[error("Es läuft bereits ein Import.")]
     ImportRunning,
+    #[error(transparent)]
+    Slicer(#[from] SlicerError),
+    #[error("„{0}“ fehlt im Projektordner. Stelle zuerst die letzte Version wieder her.")]
+    WorkingCopyMissing(String),
+    #[error("Im Dateimanager zeigen fehlgeschlagen: {0}")]
+    Reveal(String),
     #[error("Interner Fehler: {0}")]
     Internal(String),
 }
@@ -30,6 +37,12 @@ impl AppError {
         match self {
             Self::NoLibrary => "no_library",
             Self::ImportRunning => "import_running",
+            Self::Slicer(SlicerError::NotFound(_)) => "slicer_not_found",
+            Self::Slicer(SlicerError::NoneAvailable) => "no_slicer",
+            Self::Slicer(SlicerError::Launch { .. }) => "slicer_launch",
+            Self::Slicer(SlicerError::InvalidPath(_)) => "invalid_slicer_path",
+            Self::WorkingCopyMissing(_) => "working_copy_missing",
+            Self::Reveal(_) => "reveal_failed",
             Self::Library(LibraryError::NotADirectory(_)) => "invalid_library_path",
             Self::Library(LibraryError::FormatTooNew { .. }) => "library_too_new",
             Self::Library(LibraryError::InvalidLibraryJson { .. }) => "library_corrupt",

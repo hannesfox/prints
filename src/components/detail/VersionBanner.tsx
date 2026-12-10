@@ -1,4 +1,4 @@
-import { Download, History, X } from "lucide-react";
+import { Download, ExternalLink, History, X } from "lucide-react";
 import type { VersionInfo } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n/de";
@@ -7,11 +7,12 @@ interface Props {
   version: VersionInfo;
   onRestore: () => void;
   onExport: () => void;
+  onOpenInSlicer?: () => void;
   onClose: () => void;
 }
 
 /** „Du siehst Version 2 – [Wiederherstellen] [Exportieren]“ */
-export function VersionBanner({ version, onRestore, onExport, onClose }: Props) {
+export function VersionBanner({ version, onRestore, onExport, onOpenInSlicer, onClose }: Props) {
   return (
     <div
       role="status"
@@ -28,6 +29,12 @@ export function VersionBanner({ version, onRestore, onExport, onClose }: Props) 
           <Download />
           {t.versions.export}
         </Button>
+        {onOpenInSlicer && (
+          <Button size="sm" variant="secondary" title={t.slicer.versionHint} onClick={onOpenInSlicer}>
+            <ExternalLink />
+            {t.slicer.openInShort}
+          </Button>
+        )}
         <Button size="icon-sm" variant="ghost" aria-label={t.versions.showCurrent} onClick={onClose}>
           <X />
         </Button>

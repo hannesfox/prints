@@ -14,9 +14,10 @@ interface Props {
   onRestore: (v: VersionInfo) => void;
   onExport: (v: VersionInfo) => void;
   onLabel: (v: VersionInfo) => void;
+  onOpenInSlicer: (v: VersionInfo) => void;
 }
 
-export function VersionActions({ version, onRestore, onExport, onLabel }: Props) {
+export function VersionActions({ version, onRestore, onExport, onLabel, onOpenInSlicer }: Props) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -26,6 +27,11 @@ export function VersionActions({ version, onRestore, onExport, onLabel }: Props)
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {!version.isHead && <DropdownMenuItem onSelect={() => onRestore(version)}>{t.versions.restore}</DropdownMenuItem>}
+        {!version.isHead && (
+          <DropdownMenuItem onSelect={() => onOpenInSlicer(version)} title={t.slicer.versionHint}>
+            {t.slicer.openInShort}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={() => onExport(version)}>{t.versions.export}</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => onLabel(version)}>{t.versions.setLabel}</DropdownMenuItem>
       </DropdownMenuContent>

@@ -5,10 +5,12 @@ import { t } from "@/i18n/de";
 import { FileList } from "./FileList";
 import { MetaPanel } from "./MetaPanel";
 import { Section } from "./Section";
+import { SlicerActions } from "./SlicerActions";
 import { VersionActions } from "./VersionActions";
 import { VersionTimeline } from "./VersionTimeline";
 
 interface Props {
+  projectId: string;
   files: FileInfo[];
   file: FileInfo | null;
   versions: VersionInfo[];
@@ -18,12 +20,15 @@ interface Props {
   onRestore: (v: VersionInfo) => void;
   onExport: (v: VersionInfo) => void;
   onLabel: (v: VersionInfo) => void;
+  onOpenVersion: (v: VersionInfo) => void;
 }
 
-export function DetailPanel({ files, file, versions, shown, tags, notes, onRestore, onExport, onLabel }: Props) {
+export function DetailPanel(props: Props) {
+  const { projectId, files, file, versions, shown, tags, notes, onRestore, onExport, onLabel, onOpenVersion } = props;
   const { compareIds, selectFile, selectVersion, toggleCompare, setComparing } = useDetailStore();
   return (
     <aside className="w-[340px] shrink-0 overflow-y-auto border-l bg-sidebar/40">
+      <SlicerActions projectId={projectId} file={file} />
       <Section title={t.detail.files}>
         <FileList files={files} selectedId={file?.id ?? null} onSelect={selectFile} />
       </Section>
@@ -48,7 +53,13 @@ export function DetailPanel({ files, file, versions, shown, tags, notes, onResto
             compareIds={compareIds}
             onSelect={(id) => selectVersion(versions.find((v) => v.id === id)?.isHead ? null : id)}
             onToggleCompare={toggleCompare}
-            actions={(v) => <VersionActions version={v} onRestore={onRestore} onExport={onExport} onLabel={onLabel} />}
+            actions={(v) => <VersionActions
+                version={v}
+                onRestore={onRestore}
+                onExport={onExport}
+                onLabel={onLabel}
+                onOpenInSlicer={onOpenVersion}
+              />}
           />
         </Section>
       )}

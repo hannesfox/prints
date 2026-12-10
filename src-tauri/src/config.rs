@@ -3,7 +3,11 @@
 
 use std::path::PathBuf;
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
+
+use crate::slicer::CustomSlicer;
 use tauri::{AppHandle, Runtime};
 use tauri_plugin_store::StoreExt;
 
@@ -33,6 +37,10 @@ pub struct Settings {
     pub rescan_interval_minutes: u32,
     /// Import: Unterordner als Projekte übernehmen.
     pub import_subfolders_as_projects: bool,
+    /// Vom Nutzer hinzugefügte Slicer.
+    pub custom_slicers: Vec<CustomSlicer>,
+    /// Standard-Slicer je Dateityp (`3mf` / `stl` / `step` → Slicer-ID).
+    pub default_slicers: BTreeMap<String, String>,
 }
 
 impl Default for Settings {
@@ -44,6 +52,8 @@ impl Default for Settings {
             max_versions_per_file: 0,
             rescan_interval_minutes: 5,
             import_subfolders_as_projects: true,
+            custom_slicers: Vec::new(),
+            default_slicers: BTreeMap::new(),
         }
     }
 }
@@ -58,6 +68,7 @@ pub struct SettingsPatch {
     pub max_versions_per_file: Option<u32>,
     pub rescan_interval_minutes: Option<u32>,
     pub import_subfolders_as_projects: Option<bool>,
+    pub default_slicers: Option<BTreeMap<String, String>>,
 }
 
 impl Settings {
@@ -76,6 +87,12 @@ impl Settings {
         }
         if let Some(v) = patch.import_subfolders_as_projects {
             self.import_subfolders_as_projects = v;
+        }
+        if let Some(v) = patch.default_slicers {
+            self.default_slicers = v
+                .into_iter()
+                .filter(|(k, _)| matches!(k.as_str(), "3mf" | "stl" | "step"))
+                .collect();
         }
     }
 }

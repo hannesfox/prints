@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Heart } from "lucide-react";
 import type { VersionInfo } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { useExportVersion, useProject, useRestoreVersion, useVersions } from "@/hooks/useDetail";
+import { useDefaultSlicer, useOpenInSlicer, useOpenVersionInSlicer } from "@/hooks/useSlicers";
 import { errorMessage } from "@/lib/errors";
 import { isMac } from "@/lib/platform";
 import { cn } from "@/lib/utils";
@@ -32,6 +33,29 @@ export function DetailView() {
   const [toRestore, setToRestore] = useState<VersionInfo | null>(null);
   const [toLabel, setToLabel] = useState<VersionInfo | null>(null);
   const nextNumber = (versions[0]?.number ?? 0) + 1;
+  const { preferred } = useDefaultSlicer(file?.kind ?? null);
+  const openIn = useOpenInSlicer();
+  const openVersion = useOpenVersionInSlicer();
+  const onOpenVersion = (v: VersionInfo) =>
+    preferred && openVersion.mutate({ versionId: v.id, number: v.number, slicer: preferred });
+
+  // Cmd/Strg+O: im Standard-Slicer öffnen
+  const openShortcut = useRef<() => void>(() => undefined);
+  openShortcut.current = () => {
+    if (!file || !preferred) return;
+    if (shown && !shown.isHead) onOpenVersion(shown);
+    else if (!file.missing) openIn.mutate({ fileId: file.id, slicer: preferred });
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        openShortcut.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -75,6 +99,7 @@ export function DetailView() {
                   version={shown}
                   onRestore={() => setToRestore(shown)}
                   onExport={() => onExport(shown)}
+                  onOpenInSlicer={preferred ? () => onOpenVersion(shown) : undefined}
                   onClose={() => selectVersion(null)}
                 />
               )}
@@ -85,6 +110,7 @@ export function DetailView() {
       </div>
       {project && (
         <DetailPanel
+          projectId={project.id}
           files={project.files}
           file={file}
           versions={versions}
@@ -94,6 +120,7 @@ export function DetailView() {
           onRestore={setToRestore}
           onExport={onExport}
           onLabel={setToLabel}
+          onOpenVersion={onOpenVersion}
         />
       )}
       <ConfirmDialog

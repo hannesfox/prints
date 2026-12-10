@@ -8,6 +8,7 @@ import type {
   MetaDiff,
   Page,
   ProjectDetail,
+  SlicerInfo,
   VersionMeta,
   ProjectQuery,
   ProjectSummary,
@@ -86,3 +87,21 @@ export const getVersionMeta = (versionId: string) => invoke<VersionMeta>("get_ve
 export const readModelBytes = (versionId: string) => invoke<ArrayBuffer>("read_model_bytes", { versionId });
 
 export const forgetMissingFile = (fileId: string) => invoke<void>("forget_missing_file", { fileId });
+
+// ── Slicer ────────────────────────────────────────────────────────────────
+
+export const listSlicers = (refresh = false) => invoke<SlicerInfo[]>("list_slicers", { refresh });
+
+export const addCustomSlicer = (path: string, name: string) =>
+  invoke<SlicerInfo>("add_custom_slicer", { path, name });
+
+export const removeSlicer = (id: string) => invoke<void>("remove_slicer", { id });
+
+export const openInSlicer = (fileId: string, slicerId?: string) =>
+  invoke<void>("open_in_slicer", { fileId, slicerId: slicerId ?? null });
+
+export const openVersionInSlicer = (versionId: string, slicerId?: string) =>
+  invoke<void>("open_version_in_slicer", { versionId, slicerId: slicerId ?? null });
+
+export const revealInFileManager = (target: { projectId?: string; fileId?: string }) =>
+  invoke<void>("reveal_in_file_manager", { projectId: target.projectId ?? null, fileId: target.fileId ?? null });
