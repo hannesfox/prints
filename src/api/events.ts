@@ -1,6 +1,6 @@
 // Typisierte Event-Listener (Backend → Frontend).
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { ImportProgress, ImportReport } from "./types";
+import type { ImportProgress, ImportReport, ThumbnailEvent } from "./types";
 
 export interface LibraryChangedPayload {
   projectIds: string[];
@@ -40,3 +40,10 @@ export const onNewProject = (handler: (p: NewProjectPayload) => void): Promise<U
 
 export const onWatcherError = (handler: (p: { message: string }) => void): Promise<UnlistenFn> =>
   listen<{ message: string }>("watcher://error", (e) => handler(e.payload));
+
+export const onThumbnailReady = (handler: (p: ThumbnailEvent) => void): Promise<UnlistenFn> =>
+  listen<ThumbnailEvent>("thumbnails://ready", (e) => handler(e.payload));
+
+/** Ab M9: Frontend rendert das Vorschaubild selbst. */
+export const onThumbnailNeeded = (handler: (p: ThumbnailEvent) => void): Promise<UnlistenFn> =>
+  listen<ThumbnailEvent>("thumbnails://needed", (e) => handler(e.payload));

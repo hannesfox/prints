@@ -17,6 +17,15 @@ export function useBackendEvents() {
   const qc = useQueryClient();
 
   useEffect(() => {
+    // Viele Änderungen kurz hintereinander (Import, Analyse) → einmal neu laden.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        void qc.invalidateQueries({ queryKey: ["libraryStatus"] });
+        void qc.invalidateQueries({ queryKey: ["projects"] });
+      }, 250);
+    };
     const subs = [
       onImportProgress((p) => useImportStore.getState().setProgress(p)),
       onImportFinished((r) => {
@@ -27,10 +36,10 @@ export function useBackendEvents() {
       onNewVersion((p) => toast.success(t.watcher.newVersion(p.fileName, p.number))),
       onNewProject((p) => toast.success(t.watcher.newProject(p.name))),
       onWatcherError((p) => toast.error(p.message)),
-      // Ab M5 feiner: nur betroffene Projekte invalidieren.
-      onLibraryChanged(() => qc.invalidateQueries({ queryKey: ["libraryStatus"] })),
+      onLibraryChanged(refresh),
     ];
     return () => {
+      clearTimeout(timer);
       subs.forEach((p) => p.then((unlisten) => unlisten()));
     };
   }, [qc]);

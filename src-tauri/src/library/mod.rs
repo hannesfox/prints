@@ -2,9 +2,11 @@
 //!
 //! Aufbau auf der Festplatte: siehe CLAUDE.md, Abschnitt 5.
 
+pub mod analysis;
 pub mod importer;
 pub mod naming;
 pub mod organizer;
+pub mod projects;
 
 #[cfg(windows)]
 mod hide_windows;

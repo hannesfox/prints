@@ -43,6 +43,8 @@ pub struct AppState {
     importing: Arc<AtomicBool>,
     watcher: Mutex<Option<WatcherHandle>>,
     last_focus_rescan: Mutex<Option<Instant>>,
+    analysis_running: AtomicBool,
+    analysis_again: AtomicBool,
 }
 
 /// Markiert einen laufenden Import; gibt die Sperre beim Verwerfen frei.
@@ -67,6 +69,8 @@ impl AppState {
             importing: Arc::new(AtomicBool::new(false)),
             watcher: Mutex::new(None),
             last_focus_rescan: Mutex::new(None),
+            analysis_running: AtomicBool::new(false),
+            analysis_again: AtomicBool::new(false),
         }
     }
 
@@ -127,6 +131,25 @@ impl AppState {
             *last = Some(Instant::now());
         }
         due
+    }
+
+    /// Fordert einen Analyse-Durchlauf an. `true` = der Aufrufer soll den
+    /// Worker starten (es läuft noch keiner).
+    pub fn request_analysis(&self) -> bool {
+        self.analysis_again.store(true, Ordering::SeqCst);
+        !self.analysis_running.swap(true, Ordering::SeqCst)
+    }
+
+    /// Vom Worker vor jeder Runde: gibt es (noch) Anforderungen?
+    pub fn take_analysis_request(&self) -> bool {
+        self.analysis_again.swap(false, Ordering::SeqCst)
+    }
+
+    /// Worker beendet. `true` = inzwischen kam eine Anforderung, neu starten.
+    pub fn finish_analysis(&self) -> bool {
+        self.analysis_running.store(false, Ordering::SeqCst);
+        self.analysis_again.load(Ordering::SeqCst)
+            && !self.analysis_running.swap(true, Ordering::SeqCst)
     }
 
     /// Vorschau für einen Ordnerwechsel – ändert nichts.
@@ -279,6 +302,20 @@ mod tests {
         assert_eq!(p.file_count, 1);
         assert!(!dir.path().join(".printvault").exists());
         assert!(state.preview_library(&dir.path().join("weg")).is_err());
+    }
+
+    #[test]
+    fn analysis_requests_are_coalesced() {
+        let state = AppState::new(Settings::default());
+        assert!(state.request_analysis(), "erster startet den Worker");
+        assert!(!state.request_analysis(), "zweiter wird nur vorgemerkt");
+        assert!(state.take_analysis_request());
+        assert!(!state.take_analysis_request());
+        assert!(!state.finish_analysis());
+        assert!(state.request_analysis());
+        assert!(state.take_analysis_request());
+        state.request_analysis(); // kommt während der Arbeit
+        assert!(state.finish_analysis(), "neu starten");
     }
 
     #[test]

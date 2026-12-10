@@ -8,6 +8,7 @@ pub mod formats;
 pub mod library;
 pub mod state;
 pub mod tasks;
+pub mod thumbnails;
 pub mod vcs;
 pub mod watcher;
 
@@ -39,6 +40,7 @@ pub fn run() {
             let state = AppState::new(settings);
             state.open_configured_library();
             app.manage(state);
+            tasks::on_library_opened(app.handle());
             tasks::ensure_watcher(app.handle());
             Ok(())
         })
@@ -53,6 +55,8 @@ pub fn run() {
             commands::set_library_path,
             commands::get_library_status,
             commands::preview_library,
+            commands::list_projects,
+            commands::get_thumbnail_path,
             commands::start_import,
             commands::rescan_library,
             commands::list_versions,

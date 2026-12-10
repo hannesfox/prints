@@ -17,6 +17,11 @@ pub const EVT_LIBRARY_CHANGED: &str = "library://changed";
 pub const EVT_NEW_VERSION: &str = "library://new-version";
 pub const EVT_NEW_PROJECT: &str = "library://new-project";
 pub const EVT_WATCHER_ERROR: &str = "watcher://error";
+pub const EVT_THUMBNAIL_READY: &str = "thumbnails://ready";
+pub const EVT_THUMBNAIL_NEEDED: &str = "thumbnails://needed";
+
+/// Versionen pro Analyse-Runde.
+const ANALYSIS_BATCH: usize = 16;
 
 /// Höchstens so oft Fortschritt senden.
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
@@ -89,6 +94,7 @@ pub fn spawn_import(
         };
         emit_changed(&handle, report.project_ids.clone());
         let _ = handle.emit(EVT_IMPORT_FINISHED, report);
+        kick_analysis(&handle);
         // Nach dem (ersten) Import mit der Überwachung beginnen.
         ensure_watcher(&handle);
     });
@@ -127,6 +133,7 @@ pub fn quiet_rescan(app: &AppHandle) {
             Ok(r) => {
                 if r.imported + r.updated > 0 {
                     emit_changed(&handle, r.project_ids);
+                    kick_analysis(&handle);
                 }
                 for e in r.errors {
                     tracing::warn!(path = %e.path, message = %e.message, "Re-Scan: Datei nicht übernommen");
@@ -245,6 +252,7 @@ fn emit_signal(app: &AppHandle, signal: WatchSignal) {
             }
             if !changed.is_empty() {
                 emit_changed(app, changed.into_iter().collect());
+                kick_analysis(app);
             }
         }
         WatchSignal::Error(message) => {
@@ -263,4 +271,73 @@ fn emit_signal(app: &AppHandle, signal: WatchSignal) {
             );
         }
     }
+}
+
+// ── Bibliothek geöffnet / Analyse ───────────────────────────────────────
+
+/// Nach dem Öffnen einer Bibliothek: Vorschaubild-Ordner fürs Asset-Protokoll
+/// freigeben (nur dieser Ordner) und ausstehende Analysen anstoßen.
+pub fn on_library_opened(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let Ok(lib) = state.library() else { return };
+    let dir = lib.layout().thumbnails_dir();
+    if let Err(e) = app.asset_protocol_scope().allow_directory(&dir, false) {
+        tracing::warn!(error = %e, "Vorschaubild-Ordner nicht freigegeben");
+    }
+    kick_analysis(app);
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ThumbnailEvent<'a> {
+    version_id: &'a str,
+    project_id: &'a str,
+    kind: crate::formats::FileKind,
+}
+
+/// Startet den Analyse-Worker (Metadaten + eingebettete Vorschaubilder),
+/// falls nicht schon einer läuft; sonst wird nur eine weitere Runde vorgemerkt.
+pub fn kick_analysis(app: &AppHandle) {
+    if !app.state::<AppState>().request_analysis() {
+        return;
+    }
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || loop {
+        let state = handle.state::<AppState>();
+        while state.take_analysis_request() {
+            loop {
+                // Bibliothek je Runde neu holen (Ordnerwechsel möglich).
+                let Ok(lib) = state.library() else { break };
+                let batch = match lib.analyze_pending(ANALYSIS_BATCH) {
+                    Ok(b) => b,
+                    Err(e) => {
+                        tracing::warn!(error = %e, "Analyse-Runde fehlgeschlagen");
+                        break;
+                    }
+                };
+                if batch.is_empty() {
+                    break;
+                }
+                let mut changed = BTreeSet::new();
+                for a in &batch {
+                    let ev = ThumbnailEvent {
+                        version_id: &a.version_id,
+                        project_id: &a.project_id,
+                        kind: a.kind,
+                    };
+                    let name = if a.has_thumbnail {
+                        EVT_THUMBNAIL_READY
+                    } else {
+                        EVT_THUMBNAIL_NEEDED
+                    };
+                    let _ = handle.emit(name, ev);
+                    changed.insert(a.project_id.clone());
+                }
+                emit_changed(&handle, changed.into_iter().collect());
+            }
+        }
+        if !state.finish_analysis() {
+            break;
+        }
+    });
 }

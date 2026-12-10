@@ -130,3 +130,49 @@ export interface ImportReport {
   errors: ImportIssue[];
   projectIds: string[];
 }
+
+// ── Bibliothek ────────────────────────────────────────────────────────────
+
+export type FileKind = "3mf" | "stl" | "step";
+
+export type ProjectSort = "createdDesc" | "updatedDesc" | "nameAsc";
+
+export interface ProjectQuery {
+  sort?: ProjectSort;
+  favoritesOnly?: boolean;
+  /** Leer = alle Dateitypen */
+  kinds?: FileKind[];
+  cursor?: string | null;
+  limit?: number;
+}
+
+export interface ProjectSummary {
+  id: string;
+  name: string;
+  folderName: string;
+  /** ISO 8601, UTC */
+  createdAt: string;
+  updatedAt: string;
+  favorite: boolean;
+  kinds: FileKind[];
+  fileCount: number;
+  /** Höchste HEAD-Versionsnummer („v4“) */
+  versionCount: number;
+  coverVersionId: string | null;
+  /** Absoluter Pfad – nur über `thumbnailUrl()` verwenden */
+  thumbnailPath: string | null;
+  /** Analyse steht aus → Platzhalter-Shimmer */
+  thumbnailPending: boolean;
+}
+
+export interface Page<T> {
+  items: T[];
+  nextCursor: string | null;
+  total: number;
+}
+
+export interface ThumbnailEvent {
+  versionId: string;
+  projectId: string;
+  kind: FileKind;
+}

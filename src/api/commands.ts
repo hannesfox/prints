@@ -1,11 +1,14 @@
 // Einziger Ort für invoke()-Aufrufe.
-import { invoke } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import type {
   GcReport,
   ImportOptions,
   ImportPreview,
   LibraryStatus,
   MetaDiff,
+  Page,
+  ProjectQuery,
+  ProjectSummary,
   Settings,
   SettingsPatch,
   StorageStats,
@@ -61,3 +64,14 @@ export const historyStorageStats = () =>
 export const runGc = () => invoke<GcReport>("run_gc");
 
 export const verifyLibrary = () => invoke<VerifyReport>("verify_library");
+
+// ── Bibliothek ────────────────────────────────────────────────────────────
+
+export const listProjects = (query: ProjectQuery) =>
+  invoke<Page<ProjectSummary>>("list_projects", { query });
+
+export const getThumbnailPath = (versionId: string) =>
+  invoke<string | null>("get_thumbnail_path", { versionId });
+
+/** Lokaler Pfad eines Vorschaubilds → URL für <img> (Asset-Protokoll). */
+export const thumbnailUrl = (path: string) => convertFileSrc(path);

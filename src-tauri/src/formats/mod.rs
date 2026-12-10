@@ -1,5 +1,11 @@
-//! Erkennung der unterstützten Dateitypen und Filter für Kandidaten-Dateien.
+//! Erkennung der unterstützten Dateitypen, Filter für Kandidaten-Dateien und
+//! Analyse (Metadaten + eingebettete Vorschaubilder).
 
+pub mod step;
+pub mod stl;
+pub mod threemf;
+
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -33,6 +39,35 @@ impl FileKind {
             Self::ThreeMf => "3mf",
             Self::Stl => "stl",
             Self::Step => "step",
+        }
+    }
+}
+
+/// Ergebnis der Analyse einer Datei.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Analysis {
+    /// Normalisierte Metadaten (`print_time_s`, `weight_g`, `printer`, …).
+    pub meta: BTreeMap<String, String>,
+    /// Eingebettetes Vorschaubild (PNG), falls vorhanden.
+    pub thumbnail_png: Option<Vec<u8>>,
+}
+
+/// Analysiert eine Datei des angegebenen Typs (best effort).
+pub fn analyze(path: &Path, kind: FileKind) -> std::io::Result<Analysis> {
+    match kind {
+        FileKind::ThreeMf => threemf::analyze(path),
+        FileKind::Stl => stl::analyze(path),
+        FileKind::Step => step::analyze(path),
+    }
+}
+
+impl FileKind {
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "3mf" => Some(Self::ThreeMf),
+            "stl" => Some(Self::Stl),
+            "step" => Some(Self::Step),
+            _ => None,
         }
     }
 }

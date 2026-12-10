@@ -6,6 +6,7 @@ import { useResolvedTheme } from "@/hooks/useTheme";
 import { useUpdateSettings } from "@/hooks/useSettings";
 import { isMac } from "@/lib/platform";
 import { cn } from "@/lib/utils";
+import type { FileKind } from "@/api/types";
 import { type LibraryFilter, useUiStore } from "@/store/ui";
 import { t } from "@/i18n/de";
 
@@ -15,7 +16,11 @@ const NAV: { id: LibraryFilter; label: string; icon: ReactNode }[] = [
   { id: "recent", label: t.sidebar.recent, icon: <Clock /> },
 ];
 
-const FILE_TYPES = ["3MF", "STL", "STEP"] as const;
+const FILE_TYPES: { id: FileKind; label: string }[] = [
+  { id: "3mf", label: "3MF" },
+  { id: "stl", label: "STL" },
+  { id: "step", label: "STEP" },
+];
 
 function SectionTitle({ children }: { children: ReactNode }) {
   return (
@@ -26,7 +31,7 @@ function SectionTitle({ children }: { children: ReactNode }) {
 }
 
 export function Sidebar() {
-  const { filter, setFilter, toggleSidebar, setSettingsOpen } = useUiStore();
+  const { filter, setFilter, kinds, toggleKind, toggleSidebar, setSettingsOpen } = useUiStore();
   const resolved = useResolvedTheme();
   const updateSettings = useUpdateSettings();
 
@@ -68,11 +73,24 @@ export function Sidebar() {
 
         <SectionTitle>{t.sidebar.fileTypes}</SectionTitle>
         <div className="flex gap-1.5 px-2">
-          {FILE_TYPES.map((type) => (
-            <span key={type} className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-              {type}
-            </span>
-          ))}
+          {FILE_TYPES.map((type) => {
+            const on = kinds.includes(type.id);
+            return (
+              <button
+                key={type.id}
+                type="button"
+                aria-pressed={on}
+                aria-label={t.sidebar.filterKind(type.label)}
+                onClick={() => toggleKind(type.id)}
+                className={cn(
+                  "rounded-md px-2 py-0.5 text-xs transition-colors duration-150",
+                  on ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {type.label}
+              </button>
+            );
+          })}
         </div>
 
         <SectionTitle>{t.sidebar.tags}</SectionTitle>

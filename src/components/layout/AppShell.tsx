@@ -1,7 +1,9 @@
 import { PanelLeftOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyLibrary } from "@/components/library/EmptyLibrary";
-import { LibraryPlaceholder } from "@/components/library/LibraryPlaceholder";
+import { GroupToggle } from "@/components/library/GroupToggle";
+import { LibraryGrid } from "@/components/library/LibraryGrid";
+import { ZoomSlider } from "@/components/library/ZoomSlider";
 import { ImportDialog } from "@/components/onboarding/ImportDialog";
 import { LibraryOpenError } from "@/components/library/LibraryOpenError";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
@@ -22,11 +24,12 @@ export function AppShell() {
   const { sidebarCollapsed, toggleSidebar, filter } = useUiStore();
   const { data: status } = useLibraryStatus();
 
+  const hasProjects = !!status && !status.error && !!status.libraryId && status.projectCount > 0;
   let content = null;
   if (status?.error || (status && !status.libraryId)) {
     content = <LibraryOpenError message={status.error ?? t.library.openError} />;
   } else if (status && status.projectCount > 0) {
-    content = <LibraryPlaceholder count={status.projectCount} />;
+    content = <LibraryGrid />;
   } else if (status) {
     content = <EmptyLibrary folder={status.libraryPath ?? ""} />;
   }
@@ -50,8 +53,14 @@ export function AppShell() {
           <h1 data-tauri-drag-region className="text-sm font-semibold">
             {FILTER_TITLES[filter]}
           </h1>
+          {hasProjects && (
+            <div className="ml-auto flex items-center gap-4">
+              <GroupToggle />
+              <ZoomSlider />
+            </div>
+          )}
         </header>
-        <div className="min-h-0 flex-1 overflow-auto">{content}</div>
+        <div className="min-h-0 flex-1 overflow-hidden">{content}</div>
       </main>
       <SettingsDialog />
       <ImportDialog />

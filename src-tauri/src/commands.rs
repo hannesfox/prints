@@ -8,6 +8,7 @@ use tauri::{AppHandle, Manager, State};
 use crate::config::{self, Settings, SettingsPatch};
 use crate::error::AppError;
 use crate::library::importer::ImportOptions;
+use crate::library::projects::{Page, ProjectQuery, ProjectSummary};
 use crate::state::{AppState, ImportPreview, LibraryStatus};
 use crate::tasks;
 use crate::vcs::gc::{GcReport, StorageStats};
@@ -55,6 +56,7 @@ pub async fn set_library_path(
     let create = create_if_missing.unwrap_or(false);
     let (preview, settings) = blocking(&app, move |s| s.set_library_path(&path, create)).await?;
     config::save(&app, &settings)?;
+    tasks::on_library_opened(&app);
     Ok(preview)
 }
 
@@ -100,10 +102,12 @@ pub async fn list_versions(app: AppHandle, file_id: String) -> Result<Vec<Versio
 
 #[tauri::command]
 pub async fn restore_version(app: AppHandle, version_id: String) -> Result<VersionInfo, AppError> {
-    blocking(&app, move |s| {
+    let v = blocking(&app, move |s| {
         Ok(s.library()?.restore_version(&version_id)?.version)
     })
-    .await
+    .await?;
+    tasks::kick_analysis(&app);
+    Ok(v)
 }
 
 #[tauri::command]
@@ -149,4 +153,27 @@ pub async fn run_gc(app: AppHandle) -> Result<GcReport, AppError> {
 #[tauri::command]
 pub async fn verify_library(app: AppHandle) -> Result<VerifyReport, AppError> {
     blocking(&app, |s| Ok(s.library()?.verify()?)).await
+}
+
+// ── Bibliothek ───────────────────────────────────────────────────────────
+
+#[tauri::command]
+pub async fn list_projects(
+    app: AppHandle,
+    query: ProjectQuery,
+) -> Result<Page<ProjectSummary>, AppError> {
+    blocking(&app, move |s| Ok(s.library()?.list_projects(&query)?)).await
+}
+
+#[tauri::command]
+pub async fn get_thumbnail_path(
+    app: AppHandle,
+    version_id: String,
+) -> Result<Option<String>, AppError> {
+    blocking(&app, move |s| {
+        Ok(s.library()?
+            .thumbnail_path(&version_id)?
+            .map(|p| p.to_string_lossy().into_owned()))
+    })
+    .await
 }
