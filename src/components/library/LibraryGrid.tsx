@@ -9,6 +9,7 @@ import { buildRows, type DateField, headerIndexFor } from "@/lib/grouping";
 import { useUiStore } from "@/store/ui";
 import { t } from "@/i18n/de";
 import { DateSectionHeader } from "./DateSectionHeader";
+import { ResetButton } from "@/components/search/FilterBar";
 import { ProjectTile } from "./ProjectTile";
 
 const PAD_X = 24; // entspricht px-6
@@ -24,7 +25,9 @@ export function LibraryGrid() {
   const columns = useUiStore((s) => s.columns);
   const query = useProjectQuery();
   const { items, isLoading, error } = useProjects(query);
-  const field: DateField = query.sort === "updatedDesc" ? "updatedAt" : "createdAt";
+  const field: DateField | null =
+    query.sort === "updatedDesc" ? "updatedAt" : query.sort === "createdDesc" ? "createdAt" : null;
+  const tileDateField: DateField = field ?? (query.dateField === "updated" ? "updatedAt" : "createdAt");
 
   const rows = useMemo(() => buildRows(items, columns, field), [items, columns, field]);
   const tile = Math.max(40, (width - 2 * PAD_X - GAP * (columns - 1)) / columns);
@@ -58,8 +61,9 @@ export function LibraryGrid() {
     message = (
       <>
         <SearchX className="size-8 text-muted-foreground" strokeWidth={1.5} />
-        <p className="font-medium">{t.library.noResults}</p>
-        <p className="text-sm text-muted-foreground">{t.library.noResultsHint}</p>
+        <p className="font-medium">{t.search.noHits}</p>
+        <p className="text-sm text-muted-foreground">{t.search.noHitsHint}</p>
+        <ResetButton />
       </>
     );
   }
@@ -97,7 +101,7 @@ export function LibraryGrid() {
                 }}
               >
                 {row.items.map((p) => (
-                  <ProjectTile key={p.id} project={p} dateField={field} />
+                  <ProjectTile key={p.id} project={p} dateField={tileDateField} />
                 ))}
               </div>
             );

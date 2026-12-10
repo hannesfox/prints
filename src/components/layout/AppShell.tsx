@@ -4,6 +4,9 @@ import { EmptyLibrary } from "@/components/library/EmptyLibrary";
 import { GroupToggle } from "@/components/library/GroupToggle";
 import { LibraryGrid } from "@/components/library/LibraryGrid";
 import { ZoomSlider } from "@/components/library/ZoomSlider";
+import { FilterBar } from "@/components/search/FilterBar";
+import { SearchBar } from "@/components/search/SearchBar";
+import { SortMenu } from "@/components/search/SortMenu";
 import { ImportDialog } from "@/components/onboarding/ImportDialog";
 import { LibraryOpenError } from "@/components/library/LibraryOpenError";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
@@ -56,16 +59,23 @@ export function AppShell() {
               <PanelLeftOpen />
             </Button>
           )}
-          <h1 data-tauri-drag-region className="text-sm font-semibold">
+          <h1 data-tauri-drag-region className="shrink-0 text-sm font-semibold">
             {FILTER_TITLES[filter]}
           </h1>
           {hasProjects && (
-            <div className="ml-auto flex items-center gap-4">
-              <GroupToggle />
-              <ZoomSlider />
-            </div>
+            <>
+              <div data-tauri-drag-region className="flex flex-1 justify-center px-4">
+                <SearchBar />
+              </div>
+              <div className="flex shrink-0 items-center gap-3">
+                <SortMenu />
+                <GroupToggle />
+                <ZoomSlider />
+              </div>
+            </>
           )}
         </header>
+        {hasProjects && <FilterBar />}
         <div className="min-h-0 flex-1 overflow-hidden">{content}</div>
         {/* Raster bleibt darunter erhalten (Scrollposition) */}
         {detailOpen && (

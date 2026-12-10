@@ -4,7 +4,9 @@ import { useDetailStore } from "@/store/detail";
 import { t } from "@/i18n/de";
 import { FileList } from "./FileList";
 import { MetaPanel } from "./MetaPanel";
+import { NotesEditor } from "./NotesEditor";
 import { Section } from "./Section";
+import { TagEditor } from "./TagEditor";
 import { SlicerActions } from "./SlicerActions";
 import { VersionActions } from "./VersionActions";
 import { VersionTimeline } from "./VersionTimeline";
@@ -69,20 +71,10 @@ export function DetailPanel(props: Props) {
         </Section>
       )}
       <Section title={t.detail.tags}>
-        {tags.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t.detail.noTags}</p>
-        ) : (
-          <div className="flex flex-wrap gap-1.5">
-            {tags.map((tag) => (
-              <span key={tag} className="rounded-md bg-muted px-2 py-0.5 text-xs">
-                #{tag}
-              </span>
-            ))}
-          </div>
-        )}
+        <TagEditor projectId={projectId} tags={tags} />
       </Section>
       <Section title={t.detail.notes}>
-        <p className="text-sm whitespace-pre-wrap text-muted-foreground">{notes || t.detail.noNotes}</p>
+        <NotesEditor key={projectId} projectId={projectId} notes={notes} />
       </Section>
     </aside>
   );

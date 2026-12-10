@@ -88,3 +88,16 @@ Kurz und datiert. Abweichungen von CLAUDE.md und nicht dort geregelte Entscheidu
 - **Ältere Version im Slicer:** Sie wird als Kopie in `.printvault/tmp/preview/<Name>_v<n>.<ext>` geöffnet. Der Watcher ignoriert `.printvault`, Änderungen daran werden also bewusst nicht versioniert; die UI weist darauf hin. Die Kopien werden beim nächsten Start mit `tmp/` aufgeräumt.
 - **Im Dateimanager zeigen** über `tauri-plugin-opener` (`reveal_item_in_dir`). Fehlt die Datei, wird der Projektordner gezeigt.
 - **Ersteinrichtung:** Ein neuer Schritt „Slicer“ wählt einen Standard für alle Dateitypen. Cmd/Strg+O öffnet in der Detailansicht im Standard-Slicer.
+
+## 2026-12-10 – M8 Suche, Filter, Tags, Favoriten, Notizen
+
+- **Ein Abfragepfad:** `ProjectQuery` umfasst Freitext, Tags, Zeitraum, Dateityp, Favoriten, Drucker/Filament/Slicer und Sortierung. `search` und `list_projects` nutzen dieselbe Funktion; das WHERE baut `search::filter_sql` zusammen.
+- **Freitext:** Die Eingabe wird in alphanumerische Begriffe zerlegt, aus jedem wird `"begriff"*`. Alle Begriffe müssen vorkommen, die Suche läuft über FTS5 (Name, Dateinamen, Tags, Notizen; `unicode61 remove_diacritics 2` → „uberhang“ findet „Überhang“). Anführungszeichen werden verdoppelt, die FTS-Syntax kann also nicht von außen eingeschleust werden.
+- **Drucker-, Filament- und Slicer-Filter** beziehen sich auf die **HEAD-Versionen** der Dateien eines Projekts. Filament ist eine Liste („PETG, PLA“) und wird elementweise verglichen, ein Teilwort trifft nicht. Die Facetten (`list_facets`) zählen Projekte, nicht Dateien.
+- **Zeiträume** rechnet das Frontend in lokaler Zeit aus („Heute“, 7/30 Tage, Dieses Jahr, Benutzerdefiniert mit eingeschlossenem Endtag). Ans Backend gehen ISO-Grenzen in UTC: `from` inklusive, `to` exklusive. Das Datumsfeld richtet sich nach der Gruppierung (Erstellt/Geändert).
+- **Suchsyntax** wird nur im Frontend geparst (`lib/searchSyntax.ts`): `tag:`/`#`, `typ:` (stp → step), `nach:`/`ab:`, `vor:`/`bis:` (inklusive Tag), `ist:favorit`, Werte in Anführungszeichen. Ungültiges bleibt Freitext. Syntax und Chips werden kombiniert: Tags und Typen vereinigt, Zeiträume geschnitten.
+- **Sortierung** nach Druckzeit (längste HEAD-Druckzeit, ohne Angabe ans Ende) und nach Anzahl Versionen. Bei Sortierung nach Name, Druckzeit oder Versionen gibt es keine Monatsgruppen.
+- **Tags:** Vor dem Speichern wird `#` entfernt, Leerraum zusammengefasst, auf 40 Zeichen gekürzt und ohne Groß-/Kleinschreibung dedupliziert. Eine vorhandene Schreibweise wird wiederverwendet; ungenutzte Tags werden gelöscht. Tags, Notizen und Favorit ändern `updated_at` **nicht**, denn „Zuletzt geändert“ meint die Dateien. Der Suchindex wird bei jeder Änderung im selben Vorgang aktualisiert.
+- **Notizen** werden 800 ms nach der letzten Eingabe, beim Verlassen des Feldes und beim Schließen gespeichert. Der Editor wird pro Projekt neu eingehängt (`key`), damit ungesicherte Notizen nie beim falschen Projekt landen; dafür gibt es einen Regressionstest.
+- **Messwerte (Release, 10.000 Projekte, erste Seite à 500):** Teilname 0,8 ms, Datumsbereich 3,9 ms, Tag 7,3 ms, Typ + Drucker 19,6 ms, alles kombiniert nach Druckzeit 6,1 ms. Akzeptanzgrenze 100 ms; im Release-Build wird sie per Test geprüft.
+- **Umbenennen und Löschen von Projekten** folgen mit dem Kontextmenü in M10.

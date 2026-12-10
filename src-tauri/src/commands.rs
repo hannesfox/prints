@@ -317,3 +317,52 @@ pub async fn reveal_in_file_manager(
         .reveal_item_in_dir(&path)
         .map_err(|e| AppError::Reveal(e.to_string()))
 }
+
+// ── Suche, Tags, Favoriten, Notizen ─────────────────────────────────────
+
+/// Wie `list_projects` (Freitext + Filter), eigener Name laut Backend-API.
+#[tauri::command]
+pub async fn search(app: AppHandle, query: ProjectQuery) -> Result<Page<ProjectSummary>, AppError> {
+    blocking(&app, move |s| Ok(s.library()?.list_projects(&query)?)).await
+}
+
+#[tauri::command]
+pub async fn list_tags(app: AppHandle) -> Result<Vec<crate::search::FacetValue>, AppError> {
+    blocking(&app, move |s| Ok(s.library()?.list_tags()?)).await
+}
+
+#[tauri::command]
+pub async fn list_facets(app: AppHandle) -> Result<crate::search::Facets, AppError> {
+    blocking(&app, move |s| Ok(s.library()?.facets()?)).await
+}
+
+#[tauri::command]
+pub async fn set_favorite(app: AppHandle, id: String, favorite: bool) -> Result<(), AppError> {
+    let pid = id.clone();
+    blocking(&app, move |s| {
+        Ok(s.library()?.set_favorite(&id, favorite)?)
+    })
+    .await?;
+    tasks::emit_library_changed(&app, vec![pid]);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn set_notes(app: AppHandle, id: String, text: String) -> Result<(), AppError> {
+    let pid = id.clone();
+    blocking(&app, move |s| Ok(s.library()?.set_notes(&id, &text)?)).await?;
+    tasks::emit_library_changed(&app, vec![pid]);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn set_tags(
+    app: AppHandle,
+    id: String,
+    tags: Vec<String>,
+) -> Result<Vec<String>, AppError> {
+    let pid = id.clone();
+    let stored = blocking(&app, move |s| Ok(s.library()?.set_tags(&id, &tags)?)).await?;
+    tasks::emit_library_changed(&app, vec![pid]);
+    Ok(stored)
+}

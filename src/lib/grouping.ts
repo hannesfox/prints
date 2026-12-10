@@ -24,9 +24,16 @@ export function monthLabel(iso: string): string {
  * Teilt die (bereits nach `field` sortierten) Projekte in Monatsgruppen und
  * jede Gruppe in Zeilen zu `columns` Kacheln.
  */
-export function buildRows(items: ProjectSummary[], columns: number, field: DateField): GridRow[] {
+export function buildRows(items: ProjectSummary[], columns: number, field: DateField | null): GridRow[] {
   const rows: GridRow[] = [];
   const cols = Math.max(1, Math.floor(columns));
+  if (field === null) {
+    // Sortierung nach Name, Druckzeit … → keine Monatsgruppen
+    for (let k = 0; k < items.length; k += cols) {
+      rows.push({ kind: "tiles", key: `r-${k}`, items: items.slice(k, k + cols) });
+    }
+    return rows;
+  }
   let i = 0;
   while (i < items.length) {
     const key = monthKey(items[i][field]);

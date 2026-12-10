@@ -15,6 +15,19 @@ pub enum ProjectSort {
     CreatedDesc,
     UpdatedDesc,
     NameAsc,
+    /// Längste Druckzeit zuerst (ohne Angabe ans Ende)
+    PrintTimeDesc,
+    /// Meiste Versionen zuerst
+    VersionsDesc,
+}
+
+/// Welches Datum für den Zeitraum-Filter gilt.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DateField {
+    #[default]
+    Created,
+    Updated,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -24,6 +37,18 @@ pub struct ProjectQuery {
     pub favorites_only: bool,
     /// Leer = alle Dateitypen; sonst `3mf` / `stl` / `step`.
     pub kinds: Vec<String>,
+    /// Freitext (FTS5, Präfixsuche über Name, Dateinamen, Tags, Notizen)
+    pub text: String,
+    /// Alle müssen vorhanden sein
+    pub tags: Vec<String>,
+    pub date_field: DateField,
+    /// ISO 8601 (UTC), inklusive
+    pub from: Option<String>,
+    /// ISO 8601 (UTC), exklusive
+    pub to: Option<String>,
+    pub printers: Vec<String>,
+    pub filaments: Vec<String>,
+    pub slicers: Vec<String>,
     /// Undurchsichtiger Cursor aus `Page::next_cursor`.
     pub cursor: Option<String>,
     pub limit: Option<u32>,
@@ -69,33 +94,19 @@ impl LibraryService {
             .and_then(|c| c.parse().ok())
             .unwrap_or(0);
 
-        let mut filters = Vec::new();
-        let mut args: Vec<Value> = Vec::new();
-        if q.favorites_only {
-            filters.push("p.favorite = 1".to_string());
-        }
-        let kinds: Vec<&str> = q
-            .kinds
-            .iter()
-            .map(String::as_str)
-            .filter(|k| matches!(*k, "3mf" | "stl" | "step"))
-            .collect();
-        if !kinds.is_empty() {
-            let marks = vec!["?"; kinds.len()].join(",");
-            filters.push(format!(
-                "EXISTS (SELECT 1 FROM files f WHERE f.project_id = p.id AND f.deleted_at IS NULL AND f.kind IN ({marks}))"
-            ));
-            args.extend(kinds.iter().map(|k| Value::Text((*k).to_string())));
-        }
-        let where_sql = if filters.is_empty() {
-            String::new()
-        } else {
-            format!("WHERE {}", filters.join(" AND "))
-        };
+        let (where_sql, mut args) = crate::search::filter_sql(q);
         let order = match q.sort {
             ProjectSort::CreatedDesc => "p.created_at DESC, p.id",
             ProjectSort::UpdatedDesc => "p.updated_at DESC, p.id",
             ProjectSort::NameAsc => "p.name COLLATE NOCASE ASC, p.id",
+            ProjectSort::PrintTimeDesc => {
+                "(SELECT MAX(CAST(m.value AS REAL)) FROM files f JOIN meta m ON m.version_id = f.head_version_id
+                  WHERE f.project_id = p.id AND f.deleted_at IS NULL AND m.key = 'print_time_s') DESC NULLS LAST, p.id"
+            }
+            ProjectSort::VersionsDesc => {
+                "(SELECT MAX(v.number) FROM files f JOIN versions v ON v.id = f.head_version_id
+                  WHERE f.project_id = p.id AND f.deleted_at IS NULL) DESC NULLS LAST, p.created_at DESC, p.id"
+            }
         };
 
         let conn = self.db.conn()?;
@@ -314,7 +325,26 @@ mod perf {
                         rusqlite::params![vid, fid],
                     )
                     .unwrap();
+                    tx.execute(
+                        "INSERT INTO meta (version_id, key, value) VALUES (?1, 'printer', ?2), (?1, 'filament_type', 'PLA')",
+                        rusqlite::params![vid, if i % 3 == 0 { "MK4" } else { "X1C" }],
+                    )
+                    .unwrap();
                 }
+                if i % 10 == 0 {
+                    let tag = format!("tag{}", i % 50);
+                    tx.execute(
+                        "INSERT OR IGNORE INTO tags (id, name) VALUES (?1, ?1)",
+                        [&tag],
+                    )
+                    .unwrap();
+                    tx.execute(
+                        "INSERT INTO project_tags (project_id, tag_id) VALUES (?1, ?2)",
+                        [&pid, &tag],
+                    )
+                    .unwrap();
+                }
+                crate::db::queries::refresh_search_index(&tx, &pid).unwrap();
             }
             tx.commit().unwrap();
         }
@@ -339,5 +369,63 @@ mod perf {
         eprintln!("10.000 Projekte in {elapsed:?}");
         assert_eq!(n, 10_000);
         assert!(elapsed.as_secs_f64() < 5.0, "zu langsam: {elapsed:?}");
+
+        // Akzeptanz M8: Suche nach Teilname, Datumsbereich, Tag, Dateityp < 100 ms (Release)
+        let cases = [
+            (
+                "Teilname",
+                ProjectQuery {
+                    text: "p12".into(),
+                    ..Default::default()
+                },
+            ),
+            (
+                "Datumsbereich",
+                ProjectQuery {
+                    from: Some("2026-03-01T00:00:00.000Z".into()),
+                    to: Some("2026-04-01T00:00:00.000Z".into()),
+                    ..Default::default()
+                },
+            ),
+            (
+                "Tag",
+                ProjectQuery {
+                    tags: vec!["tag10".into()],
+                    ..Default::default()
+                },
+            ),
+            (
+                "Dateityp + Drucker",
+                ProjectQuery {
+                    kinds: vec!["stl".into()],
+                    printers: vec!["MK4".into()],
+                    ..Default::default()
+                },
+            ),
+            (
+                "alles kombiniert, nach Druckzeit",
+                ProjectQuery {
+                    text: "p1".into(),
+                    kinds: vec!["3mf".into()],
+                    filaments: vec!["PLA".into()],
+                    sort: ProjectSort::PrintTimeDesc,
+                    ..Default::default()
+                },
+            ),
+        ];
+        for (name, q) in cases {
+            let q = ProjectQuery {
+                limit: Some(500),
+                ..q
+            };
+            let start = Instant::now();
+            let page = lib.list_projects(&q).unwrap();
+            let ms = start.elapsed().as_secs_f64() * 1000.0;
+            eprintln!("Suche {name}: {} Treffer in {ms:.1} ms", page.total);
+            assert!(page.total > 0, "{name}: keine Treffer");
+            if !cfg!(debug_assertions) {
+                assert!(ms < 100.0, "{name}: {ms:.1} ms");
+            }
+        }
     }
 }

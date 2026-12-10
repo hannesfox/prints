@@ -3,6 +3,7 @@
 //! Aufbau auf der Festplatte: siehe CLAUDE.md, Abschnitt 5.
 
 pub mod analysis;
+pub mod annotations;
 pub mod detail;
 pub mod importer;
 pub mod naming;

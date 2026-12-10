@@ -46,6 +46,12 @@ describe("grouping", () => {
     expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length);
   });
 
+  it("ohne Datumsfeld keine Überschriften", () => {
+    const rows = buildRows(items, 3, null);
+    expect(rows.map((r) => r.kind)).toEqual(["tiles", "tiles"]);
+    expect(headerIndexFor(rows, 1)).toBe(-1);
+  });
+
   it("leere Liste ergibt keine Zeilen", () => {
     expect(buildRows([], 5, "createdAt")).toEqual([]);
   });

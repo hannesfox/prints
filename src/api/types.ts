@@ -145,13 +145,27 @@ export interface ImportReport {
 
 export type FileKind = "3mf" | "stl" | "step";
 
-export type ProjectSort = "createdDesc" | "updatedDesc" | "nameAsc";
+export type ProjectSort = "createdDesc" | "updatedDesc" | "nameAsc" | "printTimeDesc" | "versionsDesc";
+
+export type DateField = "created" | "updated";
 
 export interface ProjectQuery {
   sort?: ProjectSort;
   favoritesOnly?: boolean;
   /** Leer = alle Dateitypen */
   kinds?: FileKind[];
+  /** Freitext (Präfixsuche) */
+  text?: string;
+  /** Alle müssen vorhanden sein */
+  tags?: string[];
+  dateField?: DateField;
+  /** ISO 8601 UTC, inklusive */
+  from?: string | null;
+  /** ISO 8601 UTC, exklusive */
+  to?: string | null;
+  printers?: string[];
+  filaments?: string[];
+  slicers?: string[];
   cursor?: string | null;
   limit?: number;
 }
@@ -230,4 +244,16 @@ export interface SlicerInfo {
   path: string;
   launch: LaunchKind;
   detected: boolean;
+}
+
+export interface FacetValue {
+  value: string;
+  count: number;
+}
+
+export interface Facets {
+  tags: FacetValue[];
+  printers: FacetValue[];
+  filaments: FacetValue[];
+  slicers: FacetValue[];
 }

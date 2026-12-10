@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Heart } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import type { VersionInfo } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { useExportVersion, useProject, useRestoreVersion, useVersions } from "@/hooks/useDetail";
@@ -13,6 +13,7 @@ import { t } from "@/i18n/de";
 import { CompareView } from "./CompareView";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { DetailPanel } from "./DetailPanel";
+import { FavoriteButton } from "./FavoriteButton";
 import { LabelDialog } from "./LabelDialog";
 import { ModelViewer } from "./ModelViewer";
 import { VersionBanner } from "./VersionBanner";
@@ -83,7 +84,7 @@ export function DetailView() {
           <h1 data-tauri-drag-region className="min-w-0 truncate text-sm font-semibold">
             {project?.name}
           </h1>
-          {project?.favorite && <Heart aria-label={t.library.favorite} className="size-4 fill-red-500 text-red-500" />}
+          {project && <FavoriteButton id={project.id} favorite={project.favorite} />}
         </header>
         <div className="relative min-h-0 flex-1 bg-gradient-to-b from-muted/30 to-background">
           {error ? (

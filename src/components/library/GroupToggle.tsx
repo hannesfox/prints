@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { useSearchStore } from "@/store/search";
 import { type GroupBy, useUiStore } from "@/store/ui";
 import { t } from "@/i18n/de";
 
@@ -9,6 +10,9 @@ const OPTIONS: { id: GroupBy; label: string }[] = [
 
 export function GroupToggle() {
   const { groupBy, setGroupBy, filter } = useUiStore();
+  const sort = useSearchStore((s) => s.sort);
+  // Bei Sortierung nach Name, Druckzeit … gibt es keine Monatsgruppen.
+  if (sort === "nameAsc" || sort === "printTimeDesc" || sort === "versionsDesc") return null;
   // „Zuletzt geändert“ gruppiert immer nach Änderungsdatum.
   const active = filter === "recent" ? "updated" : groupBy;
   return (

@@ -6,6 +6,7 @@ pub mod db;
 pub mod error;
 pub mod formats;
 pub mod library;
+pub mod search;
 pub mod slicer;
 pub mod state;
 pub mod tasks;
@@ -68,6 +69,12 @@ pub fn run() {
             commands::open_in_slicer,
             commands::open_version_in_slicer,
             commands::reveal_in_file_manager,
+            commands::search,
+            commands::list_tags,
+            commands::list_facets,
+            commands::set_favorite,
+            commands::set_notes,
+            commands::set_tags,
             commands::start_import,
             commands::rescan_library,
             commands::list_versions,

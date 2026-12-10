@@ -7,6 +7,8 @@ import type {
   LibraryStatus,
   MetaDiff,
   Page,
+  FacetValue,
+  Facets,
   ProjectDetail,
   SlicerInfo,
   VersionMeta,
@@ -105,3 +107,17 @@ export const openVersionInSlicer = (versionId: string, slicerId?: string) =>
 
 export const revealInFileManager = (target: { projectId?: string; fileId?: string }) =>
   invoke<void>("reveal_in_file_manager", { projectId: target.projectId ?? null, fileId: target.fileId ?? null });
+
+// ── Suche, Tags, Favoriten, Notizen ───────────────────────────────────────
+
+export const search = (query: ProjectQuery) => invoke<Page<ProjectSummary>>("search", { query });
+
+export const listTags = () => invoke<FacetValue[]>("list_tags");
+
+export const listFacets = () => invoke<Facets>("list_facets");
+
+export const setFavorite = (id: string, favorite: boolean) => invoke<void>("set_favorite", { id, favorite });
+
+export const setNotes = (id: string, text: string) => invoke<void>("set_notes", { id, text });
+
+export const setTags = (id: string, tags: string[]) => invoke<string[]>("set_tags", { id, tags });

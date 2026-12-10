@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import type { FileKind } from "@/api/types";
 import { type LibraryFilter, useUiStore } from "@/store/ui";
 import { t } from "@/i18n/de";
+import { SidebarTags } from "./SidebarTags";
 
 const NAV: { id: LibraryFilter; label: string; icon: ReactNode }[] = [
   { id: "all", label: t.sidebar.all, icon: <LayoutGrid /> },
@@ -94,6 +95,7 @@ export function Sidebar() {
         </div>
 
         <SectionTitle>{t.sidebar.tags}</SectionTitle>
+        <SidebarTags />
       </nav>
 
       <div className="flex items-center justify-between border-t p-2">
