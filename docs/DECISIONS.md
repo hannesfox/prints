@@ -18,3 +18,12 @@ Kurz und datiert. Abweichungen von CLAUDE.md und nicht dort geregelte Entscheidu
 - **`pnpm lint`** ist vorerst `tsc --noEmit`; ESLint folgt bei Bedarf.
 - **GitHub-Actions** auf die aktuellen Versionen angehoben (checkout v7, pnpm/action-setup v6, setup-node v7, tauri-action v1). Die genutzten tauri-action-Inputs sind in v1 unverändert.
 - **pnpm-Version** über `packageManager` in `package.json` festgelegt (pnpm 12.28.0, lokal über `corepack`).
+
+## 2026-12-10 – M2 Versionierungskern
+
+- **Zusätzliche Module** `vcs/history.rs` (Verlauf, Labels, Vergleich) und `vcs/verify.rs` (Integritätsprüfung). Damit bleiben `commit.rs`/`restore.rs`/`gc.rs` übersichtlich.
+- **Sicherung vor dem Wiederherstellen:** Hat die Arbeitskopie ungesicherte Änderungen, werden sie vorher als eigene Version gesichert (Regel 7, Abschnitt 18). Ein Wiederherstellen auf den Inhalt von HEAD erzeugt keine neue Version (Regel 7.2.2), schreibt aber eine fehlende Arbeitskopie zurück.
+- **Retention & Verweise:** Wird eine Version gelöscht, aus der eine andere wiederhergestellt wurde, setzen wir `restored_from` auf `NULL`. Die Nachricht „Wiederhergestellt aus Version n“ bleibt erhalten. Das Schema bleibt dadurch unverändert.
+- **Verwaiste Blob-Dateien** (Commit abgebrochen) löscht GC erst nach 1 h, um einen gleichzeitig laufenden Commit nicht zu stören.
+- **Arbeitskopien und Exporte** werden nie per `fs::copy` geschrieben: Das würde das Read-only-Attribut des Blobs mitkopieren. Stattdessen wird gestreamt, der Hash geprüft und die Zwischendatei umbenannt.
+- **`VersionInfo`** enthält zusätzlich `restoredFromNumber` und `isHead` für die Zeitleiste.

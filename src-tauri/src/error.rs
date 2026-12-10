@@ -7,6 +7,7 @@ use serde::{Serialize, Serializer};
 use crate::config::ConfigError;
 use crate::db::DbError;
 use crate::library::LibraryError;
+use crate::vcs::VcsError;
 
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
@@ -31,6 +32,14 @@ impl AppError {
             Self::Library(LibraryError::InvalidLibraryJson { .. }) => "library_corrupt",
             Self::Library(LibraryError::Io { .. }) => "io",
             Self::Library(LibraryError::Db(_)) | Self::Db(_) => "database",
+            Self::Library(LibraryError::Vcs(e)) => match e {
+                VcsError::VersionNotFound(_) => "version_not_found",
+                VcsError::FileNotFound(_) => "file_not_found",
+                VcsError::BlobUnavailable(_) => "blob_unavailable",
+                VcsError::Io { .. } => "io",
+                VcsError::Db(_) => "database",
+            },
+            Self::Library(LibraryError::Poisoned) => "internal",
             Self::Config(_) => "settings",
             Self::Internal(_) => "internal",
         }

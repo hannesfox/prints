@@ -60,7 +60,14 @@ impl AppState {
             Err(_) => None,
         };
         let Some(path) = path else { return };
+        let max_versions = self
+            .settings()
+            .map(|s| s.max_versions_per_file)
+            .unwrap_or(0);
         let result = LibraryService::open(&path);
+        if let Ok(lib) = &result {
+            lib.set_max_versions_per_file(max_versions);
+        }
         let (lib, err) = match result {
             Ok(lib) => (Some(Arc::new(lib)), None),
             Err(e) => {
@@ -81,9 +88,15 @@ impl AppState {
     }
 
     pub fn update_settings(&self, patch: SettingsPatch) -> Result<Settings, AppError> {
-        let mut s = self.settings.lock().map_err(|_| poisoned())?;
-        s.apply(patch);
-        Ok(s.clone())
+        let settings = {
+            let mut s = self.settings.lock().map_err(|_| poisoned())?;
+            s.apply(patch);
+            s.clone()
+        };
+        if let Ok(lib) = self.library() {
+            lib.set_max_versions_per_file(settings.max_versions_per_file);
+        }
+        Ok(settings)
     }
 
     pub fn library(&self) -> Result<Arc<LibraryService>, AppError> {
@@ -109,6 +122,7 @@ impl AppState {
         }
         let existing_library = LibraryLayout::new(path).exists();
         let lib = LibraryService::open(path)?;
+        lib.set_max_versions_per_file(self.settings()?.max_versions_per_file);
         let preview = ImportPreview {
             library_path: path_string(lib.root()),
             file_count: importer::count_candidates(lib.root()),

@@ -10,11 +10,17 @@ mod hide_windows;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Mutex, MutexGuard};
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::db::{queries, Database, DbError};
+use crate::vcs::{
+    commit, gc, history, restore, verify, CommitOutcome, ObjectStore, VcsError, VersionInfo,
+    VersionSource,
+};
 
 /// Name des internen Ordners innerhalb der Bibliothek.
 pub const INTERNAL_DIR: &str = ".printvault";
@@ -43,6 +49,10 @@ pub enum LibraryError {
     Io { path: PathBuf, source: io::Error },
     #[error(transparent)]
     Db(#[from] DbError),
+    #[error(transparent)]
+    Vcs(#[from] VcsError),
+    #[error("Die Bibliothek ist nach einem früheren Fehler blockiert.")]
+    Poisoned,
 }
 
 fn io_err(path: &Path) -> impl FnOnce(io::Error) -> LibraryError + '_ {
@@ -103,6 +113,12 @@ pub struct LibraryService {
     layout: LibraryLayout,
     info: LibraryInfo,
     db: Database,
+    store: ObjectStore,
+    /// Serialisiert alle schreibenden Versionierungs-Vorgänge (Commit, Restore, GC),
+    /// damit z. B. Watcher und UI nicht gleichzeitig dieselbe Datei bearbeiten.
+    vcs_lock: Mutex<()>,
+    /// „Maximal N Versionen pro Datei behalten“ (0 = unbegrenzt).
+    max_versions: AtomicU32,
 }
 
 impl LibraryService {
@@ -127,9 +143,17 @@ impl LibraryService {
         let info = load_or_create_info(&layout)?;
         clean_tmp(&layout.tmp_dir())?;
         let db = Database::open(&layout.db_path())?;
+        let store = ObjectStore::from_layout(&layout);
 
         tracing::info!(root = %root.display(), library_id = %info.library_id, "Bibliothek geöffnet");
-        Ok(Self { layout, info, db })
+        Ok(Self {
+            layout,
+            info,
+            db,
+            store,
+            vcs_lock: Mutex::new(()),
+            max_versions: AtomicU32::new(0),
+        })
     }
 
     pub fn layout(&self) -> &LibraryLayout {
@@ -145,9 +169,126 @@ impl LibraryService {
         &self.db
     }
 
+    pub fn store(&self) -> &ObjectStore {
+        &self.store
+    }
+
     pub fn project_count(&self) -> Result<u64, LibraryError> {
         let conn = self.db.conn()?;
         Ok(queries::count_projects(&conn)?)
+    }
+
+    pub fn set_max_versions_per_file(&self, max: u32) {
+        self.max_versions.store(max, Ordering::Relaxed);
+    }
+
+    fn write_lock(&self) -> Result<MutexGuard<'_, ()>, LibraryError> {
+        self.vcs_lock.lock().map_err(|_| LibraryError::Poisoned)
+    }
+
+    fn working_copy_path(&self, file_id: &str) -> Result<PathBuf, LibraryError> {
+        let loc = queries::file_location(&*self.db.conn()?, file_id)?
+            .ok_or_else(|| VcsError::FileNotFound(file_id.to_string()))?;
+        Ok(self.root().join(loc.relative_path()))
+    }
+
+    // ── Versionierung ────────────────────────────────────────────────────
+
+    /// Übernimmt die Arbeitskopie als neue Version (falls geändert) und wendet
+    /// danach die Aufbewahrungsregel an.
+    pub fn commit_file(
+        &self,
+        file_id: &str,
+        source: VersionSource,
+        message: &str,
+    ) -> Result<CommitOutcome, LibraryError> {
+        let _guard = self.write_lock()?;
+        let path = self.working_copy_path(file_id)?;
+        let outcome =
+            commit::commit_working_copy(&self.db, &self.store, file_id, &path, source, message)?;
+        if outcome.is_created() {
+            self.apply_retention(file_id)?;
+        }
+        Ok(outcome)
+    }
+
+    fn apply_retention(&self, file_id: &str) -> Result<(), LibraryError> {
+        let max = self.max_versions.load(Ordering::Relaxed);
+        let removed = gc::apply_retention(&self.db, file_id, max)?;
+        if removed > 0 {
+            tracing::info!(
+                file_id,
+                removed,
+                "Alte Versionen gemäß Aufbewahrungsregel entfernt"
+            );
+        }
+        Ok(())
+    }
+
+    pub fn list_versions(&self, file_id: &str) -> Result<Vec<VersionInfo>, LibraryError> {
+        Ok(history::list_versions(&*self.db.conn()?, file_id)?)
+    }
+
+    pub fn restore_version(
+        &self,
+        version_id: &str,
+    ) -> Result<restore::RestoreResult, LibraryError> {
+        let _guard = self.write_lock()?;
+        let result = restore::restore_version(&self.db, &self.store, self.root(), version_id)?;
+        if result.created {
+            self.apply_retention(&result.version.file_id)?;
+        }
+        Ok(result)
+    }
+
+    pub fn export_version(&self, version_id: &str, target: &Path) -> Result<(), LibraryError> {
+        Ok(restore::export_version(
+            &self.db,
+            &self.store,
+            version_id,
+            target,
+        )?)
+    }
+
+    /// Kopie unter `.printvault/tmp/preview/` zum Öffnen im Slicer.
+    pub fn preview_copy(&self, version_id: &str) -> Result<PathBuf, LibraryError> {
+        let dir = self.layout.tmp_dir().join("preview");
+        Ok(restore::preview_copy(
+            &self.db,
+            &self.store,
+            version_id,
+            &dir,
+        )?)
+    }
+
+    pub fn set_version_label(
+        &self,
+        version_id: &str,
+        label: Option<&str>,
+    ) -> Result<(), LibraryError> {
+        Ok(history::set_label(&*self.db.conn()?, version_id, label)?)
+    }
+
+    pub fn compare_versions(&self, a: &str, b: &str) -> Result<history::MetaDiff, LibraryError> {
+        Ok(history::compare_versions(&*self.db.conn()?, a, b)?)
+    }
+
+    pub fn storage_stats(&self) -> Result<gc::StorageStats, LibraryError> {
+        Ok(gc::storage_stats(&self.db)?)
+    }
+
+    pub fn run_gc(&self) -> Result<gc::GcReport, LibraryError> {
+        let _guard = self.write_lock()?;
+        Ok(gc::run_gc(
+            &self.db,
+            &self.store,
+            &self.layout.thumbnails_dir(),
+            gc::ORPHAN_MIN_AGE,
+        )?)
+    }
+
+    pub fn verify(&self) -> Result<verify::VerifyReport, LibraryError> {
+        Ok(verify::verify_library(&self.db, &self.store, self.root())?)
     }
 }
 
@@ -256,6 +397,65 @@ mod tests {
         fs::write(layout.tmp_dir().join("preview/a.stl"), b"x").unwrap();
         drop(LibraryService::open(dir.path()).unwrap());
         assert_eq!(fs::read_dir(layout.tmp_dir()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn commit_and_restore_through_service_respect_retention() {
+        use crate::formats::FileKind;
+
+        let dir = tempfile::tempdir().unwrap();
+        let lib = LibraryService::open(dir.path()).unwrap();
+        lib.set_max_versions_per_file(2);
+        fs::create_dir_all(dir.path().join("Benchy_2026-12-10")).unwrap();
+        let path = dir.path().join("Benchy_2026-12-10/Benchy.3mf");
+        fs::write(&path, b"1").unwrap();
+        let project_id = queries::insert_project(
+            &lib.db().conn().unwrap(),
+            "Benchy",
+            "Benchy_2026-12-10",
+            "2026-12-10T10:00:00.000Z",
+        )
+        .unwrap();
+        let (file_id, v1) = commit::add_file(
+            lib.db(),
+            lib.store(),
+            &project_id,
+            "Benchy.3mf",
+            FileKind::ThreeMf,
+            &path,
+            VersionSource::Import,
+            "Importiert",
+        )
+        .unwrap();
+
+        for content in [b"2", b"3"] {
+            fs::write(&path, content).unwrap();
+            assert!(lib
+                .commit_file(&file_id, VersionSource::Watch, "Gespeichert")
+                .unwrap()
+                .is_created());
+        }
+        let numbers: Vec<u32> = lib
+            .list_versions(&file_id)
+            .unwrap()
+            .iter()
+            .map(|v| v.number)
+            .collect();
+        assert_eq!(numbers, vec![3, 2]);
+
+        // v1 ist durch die Retention weg, also v2 wiederherstellen.
+        let v2 = lib.list_versions(&file_id).unwrap()[1].clone();
+        let r = lib.restore_version(&v2.id).unwrap();
+        assert_eq!(r.version.number, 4);
+        assert_eq!(fs::read(&path).unwrap(), b"2");
+        assert!(matches!(
+            lib.restore_version(&v1.id),
+            Err(LibraryError::Vcs(VcsError::VersionNotFound(_)))
+        ));
+
+        let gc = lib.run_gc().unwrap();
+        assert_eq!(gc.removed_blobs, 1); // Inhalt „1“
+        assert!(lib.verify().unwrap().is_clean());
     }
 
     #[test]

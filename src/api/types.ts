@@ -41,3 +41,65 @@ export function isAppError(value: unknown): value is AppError {
     typeof (value as Record<string, unknown>).message === "string"
   );
 }
+
+// ── Versionierung ─────────────────────────────────────────────────────────
+
+export type VersionSource = "import" | "watch" | "restore" | "manual";
+
+export interface VersionInfo {
+  id: string;
+  fileId: string;
+  number: number;
+  parentId: string | null;
+  blobHash: string;
+  size: number;
+  /** ISO 8601, UTC */
+  createdAt: string;
+  message: string;
+  source: VersionSource;
+  restoredFrom: string | null;
+  /** Für „↺ aus v2“ */
+  restoredFromNumber: number | null;
+  label: string | null;
+  isHead: boolean;
+}
+
+export interface MetaDiffEntry {
+  key: string;
+  a: string | null;
+  b: string | null;
+  changed: boolean;
+}
+
+export interface MetaDiff {
+  a: VersionInfo;
+  b: VersionInfo;
+  sameContent: boolean;
+  entries: MetaDiffEntry[];
+}
+
+export interface StorageStats {
+  versionCount: number;
+  blobCount: number;
+  historyBytes: number;
+}
+
+export interface GcReport {
+  removedBlobs: number;
+  freedBytes: number;
+  removedThumbnails: number;
+}
+
+export interface WorkingCopyIssue {
+  fileId: string;
+  projectId: string;
+  path: string;
+}
+
+export interface VerifyReport {
+  checkedBlobs: number;
+  missingBlobs: string[];
+  corruptBlobs: string[];
+  modifiedWorkingCopies: WorkingCopyIssue[];
+  missingWorkingCopies: WorkingCopyIssue[];
+}

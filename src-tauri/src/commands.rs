@@ -8,6 +8,22 @@ use tauri::{AppHandle, Manager, State};
 use crate::config::{self, Settings, SettingsPatch};
 use crate::error::AppError;
 use crate::state::{AppState, ImportPreview, LibraryStatus};
+use crate::vcs::gc::{GcReport, StorageStats};
+use crate::vcs::history::MetaDiff;
+use crate::vcs::verify::VerifyReport;
+use crate::vcs::VersionInfo;
+
+/// Führt blockierende Bibliotheksarbeit im Thread-Pool aus.
+async fn blocking<T, F>(app: &AppHandle, f: F) -> Result<T, AppError>
+where
+    T: Send + 'static,
+    F: FnOnce(&AppState) -> Result<T, AppError> + Send + 'static,
+{
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || f(&handle.state::<AppState>()))
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))?
+}
 
 #[tauri::command]
 pub async fn get_settings(state: State<'_, AppState>) -> Result<Settings, AppError> {
@@ -32,14 +48,8 @@ pub async fn set_library_path(
     create_if_missing: Option<bool>,
 ) -> Result<ImportPreview, AppError> {
     // Ordner öffnen und Dateien zählen ist blockierende Arbeit.
-    let handle = app.clone();
-    let (preview, settings) = tauri::async_runtime::spawn_blocking(move || {
-        handle
-            .state::<AppState>()
-            .set_library_path(&path, create_if_missing.unwrap_or(false))
-    })
-    .await
-    .map_err(|e| AppError::Internal(e.to_string()))??;
+    let create = create_if_missing.unwrap_or(false);
+    let (preview, settings) = blocking(&app, move |s| s.set_library_path(&path, create)).await?;
     config::save(&app, &settings)?;
     Ok(preview)
 }
@@ -47,4 +57,64 @@ pub async fn set_library_path(
 #[tauri::command]
 pub async fn get_library_status(state: State<'_, AppState>) -> Result<LibraryStatus, AppError> {
     state.status()
+}
+
+// ── Versionen ────────────────────────────────────────────────────────────
+
+#[tauri::command]
+pub async fn list_versions(app: AppHandle, file_id: String) -> Result<Vec<VersionInfo>, AppError> {
+    blocking(&app, move |s| Ok(s.library()?.list_versions(&file_id)?)).await
+}
+
+#[tauri::command]
+pub async fn restore_version(app: AppHandle, version_id: String) -> Result<VersionInfo, AppError> {
+    blocking(&app, move |s| {
+        Ok(s.library()?.restore_version(&version_id)?.version)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn export_version(
+    app: AppHandle,
+    version_id: String,
+    target_path: PathBuf,
+) -> Result<(), AppError> {
+    blocking(&app, move |s| {
+        Ok(s.library()?.export_version(&version_id, &target_path)?)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn set_version_label(
+    app: AppHandle,
+    version_id: String,
+    label: Option<String>,
+) -> Result<(), AppError> {
+    blocking(&app, move |s| {
+        Ok(s.library()?
+            .set_version_label(&version_id, label.as_deref())?)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn compare_versions(app: AppHandle, a: String, b: String) -> Result<MetaDiff, AppError> {
+    blocking(&app, move |s| Ok(s.library()?.compare_versions(&a, &b)?)).await
+}
+
+#[tauri::command]
+pub async fn history_storage_stats(app: AppHandle) -> Result<StorageStats, AppError> {
+    blocking(&app, |s| Ok(s.library()?.storage_stats()?)).await
+}
+
+#[tauri::command]
+pub async fn run_gc(app: AppHandle) -> Result<GcReport, AppError> {
+    blocking(&app, |s| Ok(s.library()?.run_gc()?)).await
+}
+
+#[tauri::command]
+pub async fn verify_library(app: AppHandle) -> Result<VerifyReport, AppError> {
+    blocking(&app, |s| Ok(s.library()?.verify()?)).await
 }

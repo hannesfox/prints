@@ -7,6 +7,7 @@ pub mod error;
 pub mod formats;
 pub mod library;
 pub mod state;
+pub mod vcs;
 
 use tauri::Manager;
 use tauri_plugin_log::{Target, TargetKind};
@@ -43,6 +44,14 @@ pub fn run() {
             commands::update_settings,
             commands::set_library_path,
             commands::get_library_status,
+            commands::list_versions,
+            commands::restore_version,
+            commands::export_version,
+            commands::set_version_label,
+            commands::compare_versions,
+            commands::history_storage_stats,
+            commands::run_gc,
+            commands::verify_library,
         ])
         .run(tauri::generate_context!())
         // Ohne laufende Tauri-Runtime kann die App nicht sinnvoll weiterarbeiten.

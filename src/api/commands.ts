@@ -1,10 +1,15 @@
 // Einziger Ort für invoke()-Aufrufe.
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  GcReport,
   ImportPreview,
   LibraryStatus,
+  MetaDiff,
   Settings,
   SettingsPatch,
+  StorageStats,
+  VerifyReport,
+  VersionInfo,
 } from "./types";
 
 export const getSettings = () => invoke<Settings>("get_settings");
@@ -17,3 +22,28 @@ export const setLibraryPath = (path: string, createIfMissing = false) =>
 
 export const getLibraryStatus = () =>
   invoke<LibraryStatus>("get_library_status");
+
+// ── Versionen ─────────────────────────────────────────────────────────────
+
+export const listVersions = (fileId: string) =>
+  invoke<VersionInfo[]>("list_versions", { fileId });
+
+/** Erzeugt eine neue Version mit dem Inhalt der gewählten (nicht-destruktiv). */
+export const restoreVersion = (versionId: string) =>
+  invoke<VersionInfo>("restore_version", { versionId });
+
+export const exportVersion = (versionId: string, targetPath: string) =>
+  invoke<void>("export_version", { versionId, targetPath });
+
+export const setVersionLabel = (versionId: string, label: string | null) =>
+  invoke<void>("set_version_label", { versionId, label });
+
+export const compareVersions = (a: string, b: string) =>
+  invoke<MetaDiff>("compare_versions", { a, b });
+
+export const historyStorageStats = () =>
+  invoke<StorageStats>("history_storage_stats");
+
+export const runGc = () => invoke<GcReport>("run_gc");
+
+export const verifyLibrary = () => invoke<VerifyReport>("verify_library");
