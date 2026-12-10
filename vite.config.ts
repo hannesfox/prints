@@ -10,6 +10,8 @@ const host = process.env.TAURI_DEV_HOST;
 // https://vite.dev/config/
 export default defineConfig(() => ({
   plugins: [react(), tailwindcss()],
+  // Desktop-App, Dateien kommen lokal: three.js (≈ 1 MB) wird ohnehin erst bei Bedarf geladen.
+  build: { chunkSizeWarningLimit: 1200 },
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),

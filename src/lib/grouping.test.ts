@@ -15,6 +15,8 @@ const p = (id: string, createdAt: string): ProjectSummary => ({
   coverVersionId: null,
   thumbnailPath: null,
   thumbnailPending: false,
+  coverKind: "3mf",
+  coverSize: 1,
 });
 
 // Mitte des Tages → unabhängig von der Zeitzone der Testmaschine

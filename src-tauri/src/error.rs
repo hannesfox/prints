@@ -47,6 +47,9 @@ impl AppError {
             Self::Library(LibraryError::TargetExists(_)) => "target_exists",
             Self::Library(LibraryError::ChangedDuringMove(_)) => "changed_during_move",
             Self::Library(LibraryError::InvalidPathEncoding(_)) => "invalid_path",
+            Self::Library(LibraryError::ProjectNotFound(_)) => "project_not_found",
+            Self::Library(LibraryError::ExportInsideLibrary) => "export_inside_library",
+            Self::Library(LibraryError::FileStillPresent(_)) => "file_still_present",
             Self::Config(_) => "settings",
             Self::Internal(_) => "internal",
         }

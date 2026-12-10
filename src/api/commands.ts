@@ -7,6 +7,8 @@ import type {
   LibraryStatus,
   MetaDiff,
   Page,
+  ProjectDetail,
+  VersionMeta,
   ProjectQuery,
   ProjectSummary,
   Settings,
@@ -75,3 +77,12 @@ export const getThumbnailPath = (versionId: string) =>
 
 /** Lokaler Pfad eines Vorschaubilds → URL für <img> (Asset-Protokoll). */
 export const thumbnailUrl = (path: string) => convertFileSrc(path);
+
+export const getProject = (id: string) => invoke<ProjectDetail>("get_project", { id });
+
+export const getVersionMeta = (versionId: string) => invoke<VersionMeta>("get_version_meta", { versionId });
+
+/** Rohdaten einer Version (binär, kein JSON). */
+export const readModelBytes = (versionId: string) => invoke<ArrayBuffer>("read_model_bytes", { versionId });
+
+export const forgetMissingFile = (fileId: string) => invoke<void>("forget_missing_file", { fileId });

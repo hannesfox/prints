@@ -1,9 +1,14 @@
-import { memo, useState } from "react";
+import { lazy, memo, Suspense, useEffect, useRef, useState } from "react";
 import { Box, Heart } from "lucide-react";
 import { thumbnailUrl } from "@/api/commands";
 import type { ProjectSummary } from "@/api/types";
 import { tileDate } from "@/lib/grouping";
 import { cn } from "@/lib/utils";
+import { useDetailStore } from "@/store/detail";
+import { useUiStore } from "@/store/ui";
+import { canHover } from "./hover";
+
+const HoverPreview = lazy(() => import("./HoverPreview").then((m) => ({ default: m.HoverPreview })));
 import { t } from "@/i18n/de";
 
 interface Props {
@@ -43,18 +48,54 @@ function Preview({ project }: { project: ProjectSummary }) {
   );
 }
 
+const HOVER_DELAY = 400;
+
+/** Hover nach 400 ms → Live-3D (global höchstens eine Kachel). */
+function useHoverLive(project: ProjectSummary) {
+  const live = useUiStore((s) => s.hoverId === project.id);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const enabled = canHover(project);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const onPointerEnter = () => {
+    if (!enabled) return;
+    timer.current = setTimeout(() => useUiStore.getState().setHoverId(project.id), HOVER_DELAY);
+  };
+  const onPointerLeave = () => {
+    clearTimeout(timer.current);
+    if (useUiStore.getState().hoverId === project.id) useUiStore.getState().setHoverId(null);
+  };
+  return { live, onPointerEnter, onPointerLeave };
+}
+
 const badge = "rounded-md bg-background/80 px-1.5 py-0.5 text-[10px] leading-none font-semibold backdrop-blur-sm";
 
 export const ProjectTile = memo(function ProjectTile({ project, dateField }: Props) {
+  const { live, onPointerEnter, onPointerLeave } = useHoverLive(project);
   return (
-    <article className="group flex min-w-0 flex-col gap-1.5" aria-label={project.name}>
+    <button
+      type="button"
+      className="group flex min-w-0 flex-col gap-1.5 rounded-xl text-left outline-none"
+      aria-label={project.name}
+      onClick={() => {
+        useUiStore.getState().setHoverId(null);
+        useDetailStore.getState().open(project.id);
+      }}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
+    >
       <div
         className={cn(
-          "relative aspect-square overflow-hidden rounded-xl bg-muted/50 ring-1 ring-border/60",
+          "relative aspect-square w-full overflow-hidden rounded-xl bg-muted/50 ring-1 ring-border/60",
           "transition-shadow duration-200 group-hover:shadow-md motion-reduce:transition-none",
+          "group-focus-visible:ring-2 group-focus-visible:ring-primary",
         )}
       >
         <Preview project={project} />
+        {live && (
+          <Suspense fallback={null}>
+            <HoverPreview project={project} />
+          </Suspense>
+        )}
         <div className="absolute top-1.5 left-1.5 flex gap-1">
           {project.kinds.map((k) => (
             <span key={k} className={cn(badge, "text-muted-foreground uppercase")}>
@@ -83,6 +124,6 @@ export const ProjectTile = memo(function ProjectTile({ project, dateField }: Pro
         </p>
         <p className="text-xs text-muted-foreground">{tileDate(project[dateField])}</p>
       </div>
-    </article>
+    </button>
   );
 });

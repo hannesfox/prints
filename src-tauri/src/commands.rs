@@ -7,6 +7,7 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::config::{self, Settings, SettingsPatch};
 use crate::error::AppError;
+use crate::library::detail::ProjectDetail;
 use crate::library::importer::ImportOptions;
 use crate::library::projects::{Page, ProjectQuery, ProjectSummary};
 use crate::state::{AppState, ImportPreview, LibraryStatus};
@@ -176,4 +177,42 @@ pub async fn get_thumbnail_path(
             .map(|p| p.to_string_lossy().into_owned()))
     })
     .await
+}
+
+#[tauri::command]
+pub async fn get_project(app: AppHandle, id: String) -> Result<ProjectDetail, AppError> {
+    blocking(&app, move |s| Ok(s.library()?.get_project(&id)?)).await
+}
+
+#[tauri::command]
+pub async fn get_version_meta(
+    app: AppHandle,
+    version_id: String,
+) -> Result<std::collections::BTreeMap<String, String>, AppError> {
+    blocking(&app, move |s| Ok(s.library()?.version_meta(&version_id)?)).await
+}
+
+/// Modelldaten einer Version als Binärantwort (kein JSON-Array).
+#[tauri::command]
+pub async fn read_model_bytes(
+    app: AppHandle,
+    version_id: String,
+) -> Result<tauri::ipc::Response, AppError> {
+    let bytes = blocking(&app, move |s| {
+        let path = s.library()?.version_blob_path(&version_id)?;
+        std::fs::read(&path).map_err(|e| AppError::Internal(format!("{}: {e}", path.display())))
+    })
+    .await?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+/// Fehlende Datei aus der Bibliothek entfernen (Verlauf bleibt erhalten).
+#[tauri::command]
+pub async fn forget_missing_file(app: AppHandle, file_id: String) -> Result<(), AppError> {
+    let project_id = blocking(&app, move |s| {
+        Ok(s.library()?.forget_missing_file(&file_id)?)
+    })
+    .await?;
+    tasks::emit_library_changed(&app, vec![project_id]);
+    Ok(())
 }

@@ -23,7 +23,9 @@ export function useBackendEvents() {
       clearTimeout(timer);
       timer = setTimeout(() => {
         void qc.invalidateQueries({ queryKey: ["libraryStatus"] });
-        void qc.invalidateQueries({ queryKey: ["projects"] });
+        for (const key of ["projects", "project", "versions", "meta", "compare"]) {
+          void qc.invalidateQueries({ queryKey: [key] });
+        }
       }, 250);
     };
     const subs = [

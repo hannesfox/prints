@@ -1,0 +1,138 @@
+// Laden von Modellen für den Viewer: Rohdaten vom Backend, Parsen mit den
+// three.js-Loadern, Z-up → Y-up, auf das Druckbett stellen. LRU-Cache (5).
+import { Box3, BufferGeometry, Group, type Material, Mesh, MeshStandardMaterial, type Object3D, Vector3 } from "three";
+import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
+import { ThreeMFLoader } from "three/examples/jsm/loaders/3MFLoader.js";
+import { readModelBytes } from "@/api/commands";
+import type { FileKind } from "@/api/types";
+
+export interface LoadedModel {
+  /** Normalisiert: Y-up, mittig, steht auf y = 0 (Einheit mm) */
+  object: Object3D;
+  triangles: number;
+  /** Radius der Bounding-Sphere */
+  radius: number;
+  /** Mittelpunkt der Bounding-Box (nach dem Normalisieren) */
+  center: Vector3;
+}
+
+export class UnsupportedPreviewError extends Error {}
+export class EmptyModelError extends Error {}
+
+/** Ab hier kein Hover-Live-3D (CLAUDE.md 13.7). */
+export const LARGE_TRIANGLES = 2_000_000;
+const CACHE_SIZE = 5;
+
+export const defaultMaterial = () =>
+  new MeshStandardMaterial({ color: 0xa9b2bc, roughness: 0.55, metalness: 0.05 });
+
+function countTriangles(obj: Object3D): number {
+  let n = 0;
+  obj.traverse((o) => {
+    if (o instanceof Mesh) {
+      const g = o.geometry as BufferGeometry;
+      n += (g.index ? g.index.count : (g.getAttribute("position")?.count ?? 0)) / 3;
+    }
+  });
+  return Math.round(n);
+}
+
+/** Z-up → Y-up und auf das Druckbett stellen. */
+export function normalize(obj: Object3D): LoadedModel {
+  const root = new Group();
+  obj.rotation.x = -Math.PI / 2;
+  root.add(obj);
+  root.updateMatrixWorld(true);
+  const box = new Box3().setFromObject(root);
+  if (box.isEmpty()) throw new EmptyModelError("Modell enthält keine Geometrie");
+  const center = box.getCenter(new Vector3());
+  obj.position.sub(new Vector3(center.x, box.min.y, center.z));
+  root.updateMatrixWorld(true);
+  const size = box.getSize(new Vector3());
+  return {
+    object: root,
+    triangles: countTriangles(root),
+    radius: Math.max(size.length() / 2, 1),
+    center: new Vector3(0, size.y / 2, 0),
+  };
+}
+
+export function parseModel(bytes: ArrayBuffer, kind: FileKind): LoadedModel {
+  if (kind === "stl") {
+    const geometry = new STLLoader().parse(bytes);
+    if (!geometry.getAttribute("normal")) geometry.computeVertexNormals();
+    return normalize(new Mesh(geometry, defaultMaterial()));
+  }
+  if (kind === "3mf") {
+    const group = new ThreeMFLoader().parse(bytes);
+    group.traverse((o) => {
+      if (o instanceof Mesh && !o.material) o.material = defaultMaterial();
+    });
+    return normalize(group);
+  }
+  // STEP folgt mit M9 (occt-import-js im Worker).
+  throw new UnsupportedPreviewError(kind);
+}
+
+export function disposeObject(obj: Object3D) {
+  obj.traverse((o) => {
+    if (o instanceof Mesh) {
+      (o.geometry as BufferGeometry).dispose();
+      const mats: Material[] = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach((m) => m.dispose());
+    }
+  });
+}
+
+const cache = new Map<string, Promise<LoadedModel>>();
+
+/** Lädt (oder liefert aus dem Cache) das Modell einer Version. */
+export function loadModel(versionId: string, kind: FileKind): Promise<LoadedModel> {
+  const hit = cache.get(versionId);
+  if (hit) {
+    cache.delete(versionId);
+    cache.set(versionId, hit); // als zuletzt benutzt markieren
+    return hit;
+  }
+  const p = readModelBytes(versionId).then((bytes) => parseModel(bytes, kind));
+  p.catch(() => cache.delete(versionId));
+  cache.set(versionId, p);
+  while (cache.size > CACHE_SIZE) {
+    const [oldest, old] = cache.entries().next().value as [string, Promise<LoadedModel>];
+    cache.delete(oldest);
+    // Geometrie freigeben; wird sie noch angezeigt, lädt three sie bei Bedarf neu hoch.
+    old.then((m) => disposeObject(m.object)).catch(() => undefined);
+  }
+  return p;
+}
+
+/** Eigene Kopie für einen Viewer: Geometrie geteilt, Materialien kopiert (Drahtgitter je Viewer). */
+export function cloneForViewer(model: LoadedModel): Object3D {
+  const copy = model.object.clone(true);
+  copy.traverse((o) => {
+    if (o instanceof Mesh) {
+      o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone();
+    }
+  });
+  return copy;
+}
+
+export function disposeMaterials(obj: Object3D) {
+  obj.traverse((o) => {
+    if (o instanceof Mesh) {
+      const mats: Material[] = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach((m) => m.dispose());
+    }
+  });
+}
+
+export function setWireframe(obj: Object3D, on: boolean) {
+  obj.traverse((o) => {
+    if (o instanceof Mesh) {
+      const mats = (Array.isArray(o.material) ? o.material : [o.material]) as (Material & { wireframe?: boolean })[];
+      mats.forEach((m) => {
+        if ("wireframe" in m) m.wireframe = on;
+      });
+    }
+  });
+}

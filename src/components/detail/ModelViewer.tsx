@@ -1,0 +1,78 @@
+import { type ReactNode, useState } from "react";
+import { FileBox, Loader2, TriangleAlert } from "lucide-react";
+import type { FileKind } from "@/api/types";
+import { useModel } from "@/hooks/useDetail";
+import { useResolvedTheme } from "@/hooks/useTheme";
+import type { CameraLink } from "@/three/cameraLink";
+import { LARGE_TRIANGLES } from "@/three/loaders";
+import { ModelScene } from "@/three/ModelScene";
+import type { ViewPreset } from "@/store/detail";
+import { t } from "@/i18n/de";
+import { ViewerToolbar } from "./ViewerToolbar";
+
+interface Props {
+  versionId: string | null;
+  kind: FileKind | null;
+  link?: CameraLink;
+  toolbar?: boolean;
+}
+
+function Notice({ icon, text }: { icon: ReactNode; text: string }) {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-3 px-8 text-center text-sm text-muted-foreground">
+      {icon}
+      <p className="max-w-sm">{text}</p>
+    </div>
+  );
+}
+
+export function ModelViewer({ versionId, kind, link, toolbar = true }: Props) {
+  const { data: model, isLoading, error } = useModel(versionId, kind);
+  const [view, setView] = useState<ViewPreset>("iso");
+  const [nonce, setNonce] = useState(0);
+  const [wireframe, setWireframe] = useState(false);
+  const dark = useResolvedTheme() === "dark";
+
+  if (kind === "step") return <Notice icon={<FileBox className="size-10" strokeWidth={1.25} />} text={t.viewer.stepLater} />;
+  if (error) return <Notice icon={<TriangleAlert className="size-8 text-destructive" />} text={t.viewer.error} />;
+  if (isLoading || !model) {
+    return (
+      <div role="status" className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
+        <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
+        {t.viewer.loading}
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative h-full" title={t.viewer.resetHint}>
+      <ModelScene
+        model={model}
+        view={view}
+        viewNonce={nonce}
+        wireframe={wireframe}
+        dark={dark}
+        link={link}
+        onReset={() => setNonce((n) => n + 1)}
+      />
+      {toolbar && (
+        <div className="absolute inset-x-0 bottom-3 flex items-center justify-center gap-3">
+          <ViewerToolbar
+            view={view}
+            onView={(v) => {
+              setView(v);
+              setNonce((n) => n + 1);
+            }}
+            wireframe={wireframe}
+            onWireframe={setWireframe}
+          />
+        </div>
+      )}
+      {model.triangles > LARGE_TRIANGLES && (
+        <p className="absolute top-3 left-3 rounded-md bg-muted/80 px-2 py-1 text-xs text-muted-foreground">
+          {t.viewer.largeModel(model.triangles.toLocaleString("de-DE"))}
+        </p>
+      )}
+    </div>
+  );
+}

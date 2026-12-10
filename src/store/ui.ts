@@ -17,6 +17,9 @@ interface UiState {
   kinds: FileKind[];
   columns: number;
   groupBy: GroupBy;
+  /** Projekt mit Hover-Live-3D (höchstens eins) */
+  hoverId: string | null;
+  setHoverId: (id: string | null) => void;
   toggleSidebar: () => void;
   setSettingsOpen: (open: boolean) => void;
   setFilter: (filter: LibraryFilter) => void;
@@ -34,6 +37,8 @@ export const useUiStore = create<UiState>()(
       kinds: [],
       columns: 5,
       groupBy: "created",
+      hoverId: null,
+      setHoverId: (hoverId) => set({ hoverId }),
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
       setFilter: (filter) => set({ filter }),

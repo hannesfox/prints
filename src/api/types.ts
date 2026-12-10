@@ -163,6 +163,9 @@ export interface ProjectSummary {
   thumbnailPath: string | null;
   /** Analyse steht aus → Platzhalter-Shimmer */
   thumbnailPending: boolean;
+  /** Für Hover-Live-3D */
+  coverKind: FileKind | null;
+  coverSize: number | null;
 }
 
 export interface Page<T> {
@@ -176,3 +179,32 @@ export interface ThumbnailEvent {
   projectId: string;
   kind: FileKind;
 }
+
+export interface FileInfo {
+  id: string;
+  /** Relativ zum Projektordner */
+  fileName: string;
+  kind: FileKind;
+  headVersionId: string | null;
+  headNumber: number;
+  versionCount: number;
+  size: number;
+  updatedAt: string | null;
+  /** Arbeitskopie fehlt im Projektordner */
+  missing: boolean;
+}
+
+export interface ProjectDetail {
+  id: string;
+  name: string;
+  folderName: string;
+  createdAt: string;
+  updatedAt: string;
+  favorite: boolean;
+  notes: string;
+  tags: string[];
+  coverFileId: string | null;
+  files: FileInfo[];
+}
+
+export type VersionMeta = Record<string, string>;

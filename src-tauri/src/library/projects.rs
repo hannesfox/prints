@@ -45,6 +45,9 @@ pub struct ProjectSummary {
     pub cover_version_id: Option<String>,
     /// Absoluter Pfad des Vorschaubilds (für `convertFileSrc`).
     pub thumbnail_path: Option<String>,
+    /// Dateityp und Größe der Cover-Version (für Hover-Live-3D).
+    pub cover_kind: Option<String>,
+    pub cover_size: Option<u64>,
     /// Vorschaubild kann noch kommen (Analyse steht aus) → Platzhalter-Shimmer.
     pub thumbnail_pending: bool,
 }
@@ -104,7 +107,9 @@ impl LibraryService {
 
         let sql = format!(
             "SELECT q.*, t.path,
-               COALESCE((SELECT v.analyzed = 0 FROM versions v WHERE v.id = q.cover), 0) FROM (
+               COALESCE((SELECT v.analyzed = 0 FROM versions v WHERE v.id = q.cover), 0),
+               (SELECT f.kind FROM versions v JOIN files f ON f.id = v.file_id WHERE v.id = q.cover),
+               (SELECT v.size FROM versions v WHERE v.id = q.cover) FROM (
                SELECT p.id, p.name, p.folder_name, p.created_at, p.updated_at, p.favorite,
                  (SELECT group_concat(DISTINCT f.kind) FROM files f
                     WHERE f.project_id = p.id AND f.deleted_at IS NULL) AS kinds,
@@ -147,6 +152,8 @@ impl LibraryService {
                 cover_version_id: r.get(9)?,
                 thumbnail_path: thumb.map(|t| thumbs.join(t).to_string_lossy().into_owned()),
                 thumbnail_pending: r.get::<_, i64>(11)? != 0,
+                cover_kind: r.get(12)?,
+                cover_size: r.get::<_, Option<i64>>(13)?.map(|v| v as u64),
             })
         })?;
         let items = rows.collect::<Result<Vec<_>, _>>()?;
@@ -202,6 +209,8 @@ mod tests {
         assert_eq!(all.items[0].kinds, ["3mf"]);
         assert_eq!(all.items[0].version_count, 1);
         assert_eq!(all.items[0].file_count, 1);
+        assert_eq!(all.items[0].cover_kind.as_deref(), Some("3mf"));
+        assert!(all.items[0].cover_size.unwrap() > 0);
         assert!(
             all.items[0].thumbnail_path.is_none(),
             "noch nicht analysiert"

@@ -56,6 +56,10 @@ struct WatcherError {
     message: String,
 }
 
+pub fn emit_library_changed(app: &AppHandle, project_ids: Vec<String>) {
+    emit_changed(app, project_ids);
+}
+
 fn emit_changed(app: &AppHandle, project_ids: Vec<String>) {
     let _ = app.emit(EVT_LIBRARY_CHANGED, LibraryChanged { project_ids });
 }

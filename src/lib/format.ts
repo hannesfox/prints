@@ -32,3 +32,17 @@ export function formatBytes(bytes: number): string {
     maximumFractionDigits: digits,
   })} ${byteUnits[unit]}`;
 }
+
+const time = (d: Date) => d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+
+/** Versionszeitpunkt: „heute 16:20“, „gestern 09:05“, sonst „10. Dez. 2026, 16:20“ (lokale Zeit). */
+export function formatVersionDate(iso: string, now: Date = new Date(), words = { today: "heute", yesterday: "gestern" }): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "–";
+  const startOfDay = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((startOfDay(now) - startOfDay(d)) / 86_400_000);
+  if (days === 0) return `${words.today} ${time(d)}`;
+  if (days === 1) return `${words.yesterday} ${time(d)}`;
+  const date = d.toLocaleDateString("de-DE", { day: "numeric", month: "short", year: "numeric" });
+  return `${date}, ${time(d)}`;
+}

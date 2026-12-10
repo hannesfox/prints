@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, formatPrintTime } from "./format";
+import { formatBytes, formatPrintTime, formatVersionDate } from "./format";
 
 describe("formatPrintTime", () => {
   it("formatiert Stunden und Minuten", () => {
@@ -23,5 +23,19 @@ describe("formatBytes", () => {
     expect(formatBytes(1536)).toBe("1,5 KB");
     expect(formatBytes(1.4 * 1024 * 1024)).toBe("1,4 MB");
     expect(formatBytes(250 * 1024 * 1024)).toBe("250 MB");
+  });
+});
+
+describe("formatVersionDate", () => {
+  const now = new Date(2026, 11, 10, 18, 0);
+  it("heute und gestern", () => {
+    expect(formatVersionDate(new Date(2026, 11, 10, 16, 20).toISOString(), now)).toBe("heute 16:20");
+    expect(formatVersionDate(new Date(2026, 11, 9, 9, 5).toISOString(), now)).toBe("gestern 09:05");
+  });
+  it("ältere Daten mit Datum", () => {
+    expect(formatVersionDate(new Date(2026, 10, 3, 8, 0).toISOString(), now)).toBe("3. Nov. 2026, 08:00");
+  });
+  it("ungültig", () => {
+    expect(formatVersionDate("kaputt", now)).toBe("–");
   });
 });

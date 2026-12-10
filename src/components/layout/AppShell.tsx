@@ -12,7 +12,12 @@ import { isMac } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/store/ui";
 import { t } from "@/i18n/de";
+import { lazy, Suspense } from "react";
+import { useDetailStore } from "@/store/detail";
 import { Sidebar } from "./Sidebar";
+
+// three.js nur laden, wenn eine Detailansicht geöffnet wird.
+const DetailView = lazy(() => import("@/components/detail/DetailView").then((m) => ({ default: m.DetailView })));
 
 const FILTER_TITLES = {
   all: t.sidebar.all,
@@ -23,6 +28,7 @@ const FILTER_TITLES = {
 export function AppShell() {
   const { sidebarCollapsed, toggleSidebar, filter } = useUiStore();
   const { data: status } = useLibraryStatus();
+  const detailOpen = useDetailStore((s) => s.projectId !== null);
 
   const hasProjects = !!status && !status.error && !!status.libraryId && status.projectCount > 0;
   let content = null;
@@ -37,7 +43,7 @@ export function AppShell() {
   return (
     <div className="flex h-full">
       {!sidebarCollapsed && <Sidebar />}
-      <main className="flex min-w-0 flex-1 flex-col">
+      <main className="relative flex min-w-0 flex-1 flex-col">
         <header
           data-tauri-drag-region
           className={cn(
@@ -61,6 +67,14 @@ export function AppShell() {
           )}
         </header>
         <div className="min-h-0 flex-1 overflow-hidden">{content}</div>
+        {/* Raster bleibt darunter erhalten (Scrollposition) */}
+        {detailOpen && (
+          <div className="absolute inset-0 z-20 flex bg-background">
+            <Suspense fallback={null}>
+              <DetailView />
+            </Suspense>
+          </div>
+        )}
       </main>
       <SettingsDialog />
       <ImportDialog />

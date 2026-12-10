@@ -3,6 +3,7 @@
 //! Aufbau auf der Festplatte: siehe CLAUDE.md, Abschnitt 5.
 
 pub mod analysis;
+pub mod detail;
 pub mod importer;
 pub mod naming;
 pub mod organizer;
@@ -66,6 +67,12 @@ pub enum LibraryError {
     ChangedDuringMove(PathBuf),
     #[error("Der Pfad „{0}“ enthält Zeichen, die nicht verarbeitet werden können.")]
     InvalidPathEncoding(PathBuf),
+    #[error("Bitte einen Speicherort außerhalb des Bibliotheksordners wählen.")]
+    ExportInsideLibrary,
+    #[error("Das Projekt wurde nicht gefunden.")]
+    ProjectNotFound(String),
+    #[error("„{0}“ ist noch vorhanden und kann nur entfernt werden, wenn die Datei fehlt.")]
+    FileStillPresent(String),
 }
 
 impl From<rusqlite::Error> for LibraryError {
@@ -288,6 +295,15 @@ impl LibraryService {
     }
 
     pub fn export_version(&self, version_id: &str, target: &Path) -> Result<(), LibraryError> {
+        // Exporte in die Bibliothek würden Arbeitskopien ohne Sicherung ersetzen
+        // bzw. am Watcher vorbei Dateien anlegen.
+        let parent = target.parent().unwrap_or(target);
+        let parent = fs::canonicalize(parent).unwrap_or_else(|_| parent.to_path_buf());
+        let root = fs::canonicalize(self.layout.root())
+            .unwrap_or_else(|_| self.layout.root().to_path_buf());
+        if parent.starts_with(&root) {
+            return Err(LibraryError::ExportInsideLibrary);
+        }
         let version = history::get_version(&*self.db.conn()?, version_id)?;
         self.suppress.register(target, Some(&version.blob_hash));
         Ok(restore::export_version(
