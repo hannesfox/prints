@@ -56,9 +56,15 @@ export const de = {
         : `Bibliothek eingelesen: ${imported} neu`,
     finishedWithErrors: (n: number) =>
       `Einlesen abgeschlossen – ${n} ${n === 1 ? "Datei" : "Dateien"} mit Fehler`,
-    dialogTitle: "Neuen Bibliotheksordner einlesen",
-    later: "Später",
+    dialogTitle: "Bibliotheksordner wechseln",
+    switchAndImport: "Wechseln & einlesen",
+    switchHint:
+      "Die bisherige Bibliothek bleibt unverändert erhalten. Danach wird der neue Ordner überwacht.",
     rescan: "Ordner neu einlesen",
+  },
+  watcher: {
+    newVersion: (fileName: string, n: number) => `${fileName} – Version ${n} gespeichert`,
+    newProject: (name: string) => `Neues Projekt: ${name}`,
   },
   sidebar: {
     library: "Bibliothek",

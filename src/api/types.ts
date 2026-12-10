@@ -108,6 +108,8 @@ export interface VerifyReport {
 
 export interface ImportOptions {
   subfoldersAsProjects: boolean;
+  /** Nur für stille Re-Scans; im UI immer false. */
+  skipRecent?: boolean;
 }
 
 export interface ImportProgress {

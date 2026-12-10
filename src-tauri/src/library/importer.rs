@@ -30,15 +30,23 @@ pub const MSG_SAVED_LOOSE: &str = "Gespeichert in den Hauptordner";
 #[serde(rename_all = "camelCase")]
 pub struct ImportOptions {
     pub subfolders_as_projects: bool,
+    /// Stiller Re-Scan: Dateien überspringen, die gerade erst geändert wurden
+    /// (die übernimmt der Watcher nach seiner Stabilitätsprüfung).
+    #[serde(default)]
+    pub skip_recent: bool,
 }
 
 impl Default for ImportOptions {
     fn default() -> Self {
         Self {
             subfolders_as_projects: true,
+            skip_recent: false,
         }
     }
 }
+
+/// „Gerade erst geändert“ für `skip_recent`.
+pub const RECENT: std::time::Duration = std::time::Duration::from_secs(15);
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -175,18 +183,18 @@ fn iso(t: SystemTime) -> String {
 }
 
 /// Stand der Datenbank zu Beginn des Imports, während des Laufs fortgeschrieben.
-struct Known {
+pub(crate) struct Known {
     /// Ordnername (klein) → (Projekt-ID, Ordnername)
-    projects: HashMap<String, (String, String)>,
+    pub(crate) projects: HashMap<String, (String, String)>,
     /// (Projekt-ID, Dateiname klein) → Datei
-    files: HashMap<(String, String), queries::KnownFile>,
+    pub(crate) files: HashMap<(String, String), queries::KnownFile>,
     /// Dateiname (klein, nur Dateiname ohne Pfad) → Kandidaten für Fall A,
     /// nur Dateien, die vor diesem Lauf bekannt waren.
     by_name: HashMap<String, Vec<queries::KnownFile>>,
 }
 
 impl Known {
-    fn load(lib: &LibraryService) -> Result<Self, LibraryError> {
+    pub(crate) fn load(lib: &LibraryService) -> Result<Self, LibraryError> {
         let conn = lib.db().conn()?;
         let projects = queries::project_folders(&conn)?
             .into_iter()
@@ -212,7 +220,7 @@ impl Known {
     }
 
     /// Fall A: zuletzt aktualisiertes Projekt mit gleichem Dateinamen.
-    fn match_loose(&self, file_name: &str) -> Option<&queries::KnownFile> {
+    pub(crate) fn match_loose(&self, file_name: &str) -> Option<&queries::KnownFile> {
         self.by_name
             .get(&file_name.to_lowercase())?
             .iter()
@@ -226,8 +234,17 @@ pub fn run_import(
     options: ImportOptions,
     progress: &mut dyn FnMut(&ImportProgress),
 ) -> Result<ImportReport, LibraryError> {
+    let _op = lib.begin_operation()?;
     let rescan = lib.project_count()? > 0;
-    let (candidates, scan_errors) = scan(lib.root());
+    let (mut candidates, scan_errors) = scan(lib.root());
+    if options.skip_recent {
+        let now = SystemTime::now();
+        candidates.retain(|c| {
+            now.duration_since(c.mtime)
+                .map(|age| age >= RECENT)
+                .unwrap_or(false)
+        });
+    }
     let mut report = ImportReport {
         errors: scan_errors,
         ..Default::default()
@@ -298,8 +315,14 @@ fn process(
         Some(top) => match known.projects.get(&top.to_lowercase()) {
             Some(p) => Some(p.clone()),
             None if options.subfolders_as_projects => {
-                let created = oldest.get(&top.to_lowercase()).copied().unwrap_or(c.mtime);
-                let id = lib.adopt_project_folder(top, &iso(created))?;
+                // Umbenannter Projektordner (Fall D) oder neues Ordner-Projekt.
+                let id = match lib.reconcile_moved_folder(top, &c.rel, &c.path)? {
+                    Some(id) => id,
+                    None => {
+                        let created = oldest.get(&top.to_lowercase()).copied().unwrap_or(c.mtime);
+                        lib.adopt_project_folder(top, &iso(created))?
+                    }
+                };
                 let entry = (id, top.clone());
                 known.projects.insert(top.to_lowercase(), entry.clone());
                 Some(entry)
@@ -535,6 +558,7 @@ mod tests {
             &lib,
             ImportOptions {
                 subfolders_as_projects: false,
+                ..Default::default()
             },
         );
         assert_eq!(r.imported, 4);

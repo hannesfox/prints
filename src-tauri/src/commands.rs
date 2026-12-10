@@ -40,6 +40,8 @@ pub async fn update_settings(
 ) -> Result<Settings, AppError> {
     let settings = state.update_settings(patch)?;
     config::save(&app, &settings)?;
+    // z. B. Ersteinrichtung gerade abgeschlossen → Überwachung starten.
+    tasks::ensure_watcher(&app);
     Ok(settings)
 }
 
@@ -54,6 +56,12 @@ pub async fn set_library_path(
     let (preview, settings) = blocking(&app, move |s| s.set_library_path(&path, create)).await?;
     config::save(&app, &settings)?;
     Ok(preview)
+}
+
+/// Vorschau für einen Ordnerwechsel – öffnet nichts und ändert nichts.
+#[tauri::command]
+pub async fn preview_library(app: AppHandle, path: PathBuf) -> Result<ImportPreview, AppError> {
+    blocking(&app, move |s| s.preview_library(&path)).await
 }
 
 #[tauri::command]
@@ -78,6 +86,7 @@ pub async fn start_import(
 pub async fn rescan_library(app: AppHandle, state: State<'_, AppState>) -> Result<(), AppError> {
     let options = ImportOptions {
         subfolders_as_projects: state.settings()?.import_subfolders_as_projects,
+        skip_recent: false,
     };
     tasks::spawn_import(&app, &state, options)
 }

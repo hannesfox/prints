@@ -4,12 +4,14 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
 use crate::config::{Settings, SettingsPatch};
 use crate::error::AppError;
 use crate::library::{importer, LibraryError, LibraryLayout, LibraryService};
+use crate::watcher::WatcherHandle;
 
 /// Vorschau vor dem Import (Ersteinrichtung / Ordnerwechsel).
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -39,6 +41,8 @@ pub struct AppState {
     library: RwLock<Option<Arc<LibraryService>>>,
     open_error: Mutex<Option<String>>,
     importing: Arc<AtomicBool>,
+    watcher: Mutex<Option<WatcherHandle>>,
+    last_focus_rescan: Mutex<Option<Instant>>,
 }
 
 /// Markiert einen laufenden Import; gibt die Sperre beim Verwerfen frei.
@@ -61,6 +65,8 @@ impl AppState {
             library: RwLock::new(None),
             open_error: Mutex::new(None),
             importing: Arc::new(AtomicBool::new(false)),
+            watcher: Mutex::new(None),
+            last_focus_rescan: Mutex::new(None),
         }
     }
 
@@ -77,8 +83,13 @@ impl AppState {
             .map(|s| s.max_versions_per_file)
             .unwrap_or(0);
         let result = LibraryService::open(&path);
+        let subfolders = self
+            .settings()
+            .map(|s| s.import_subfolders_as_projects)
+            .unwrap_or(true);
         if let Ok(lib) = &result {
             lib.set_max_versions_per_file(max_versions);
+            lib.set_subfolders_as_projects(subfolders);
         }
         let (lib, err) = match result {
             Ok(lib) => (Some(Arc::new(lib)), None),
@@ -93,6 +104,43 @@ impl AppState {
         if let Ok(mut slot) = self.open_error.lock() {
             *slot = err;
         }
+    }
+
+    /// Setzt (oder beendet mit `None`) den laufenden Watcher.
+    pub fn set_watcher(&self, handle: Option<WatcherHandle>) {
+        if let Ok(mut slot) = self.watcher.lock() {
+            *slot = handle; // altes Handle wird verworfen → Überwachung endet
+        }
+    }
+
+    pub fn watcher_running(&self) -> bool {
+        self.watcher.lock().map(|w| w.is_some()).unwrap_or(false)
+    }
+
+    /// Re-Scan beim Fokussieren höchstens alle `min` (true = jetzt fällig).
+    pub fn focus_rescan_due(&self, min: Duration) -> bool {
+        let Ok(mut last) = self.last_focus_rescan.lock() else {
+            return false;
+        };
+        let due = last.is_none_or(|t| t.elapsed() >= min);
+        if due {
+            *last = Some(Instant::now());
+        }
+        due
+    }
+
+    /// Vorschau für einen Ordnerwechsel – ändert nichts.
+    pub fn preview_library(&self, path: &Path) -> Result<ImportPreview, AppError> {
+        if !path.is_dir() {
+            return Err(LibraryError::NotADirectory(path.to_path_buf()).into());
+        }
+        let layout = LibraryLayout::new(path);
+        Ok(ImportPreview {
+            library_path: path_string(path),
+            file_count: importer::count_candidates(path),
+            existing_library: layout.exists(),
+            project_count: 0,
+        })
     }
 
     /// Nur ein Import gleichzeitig.
@@ -115,6 +163,7 @@ impl AppState {
         };
         if let Ok(lib) = self.library() {
             lib.set_max_versions_per_file(settings.max_versions_per_file);
+            lib.set_subfolders_as_projects(settings.import_subfolders_as_projects);
         }
         Ok(settings)
     }
@@ -134,6 +183,8 @@ impl AppState {
         path: &Path,
         create_if_missing: bool,
     ) -> Result<(ImportPreview, Settings), AppError> {
+        // Alte Bibliothek nicht mehr überwachen.
+        self.set_watcher(None);
         if create_if_missing && !path.exists() {
             std::fs::create_dir_all(path).map_err(|source| LibraryError::Io {
                 path: path.to_path_buf(),
@@ -142,7 +193,9 @@ impl AppState {
         }
         let existing_library = LibraryLayout::new(path).exists();
         let lib = LibraryService::open(path)?;
-        lib.set_max_versions_per_file(self.settings()?.max_versions_per_file);
+        let current = self.settings()?;
+        lib.set_max_versions_per_file(current.max_versions_per_file);
+        lib.set_subfolders_as_projects(current.import_subfolders_as_projects);
         let preview = ImportPreview {
             library_path: path_string(lib.root()),
             file_count: importer::count_candidates(lib.root()),
@@ -215,6 +268,25 @@ mod tests {
         assert!(!target.exists());
         state.set_library_path(&target, true).unwrap();
         assert!(target.join(".printvault/library.db").is_file());
+    }
+
+    #[test]
+    fn preview_has_no_side_effects() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("a.stl"), b"x").unwrap();
+        let state = AppState::new(Settings::default());
+        let p = state.preview_library(dir.path()).unwrap();
+        assert_eq!(p.file_count, 1);
+        assert!(!dir.path().join(".printvault").exists());
+        assert!(state.preview_library(&dir.path().join("weg")).is_err());
+    }
+
+    #[test]
+    fn focus_rescan_is_throttled() {
+        let state = AppState::new(Settings::default());
+        assert!(state.focus_rescan_due(Duration::from_secs(60)));
+        assert!(!state.focus_rescan_due(Duration::from_secs(60)));
+        assert!(state.focus_rescan_due(Duration::ZERO));
     }
 
     #[test]

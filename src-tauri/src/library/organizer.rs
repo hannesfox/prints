@@ -58,8 +58,10 @@ impl LibraryService {
         let dir = self.root().join(&folder_name);
         fs::create_dir(&dir).map_err(|e| super::io_err(&dir)(e))?;
 
-        // 3. Verschieben.
+        // 3. Verschieben (dem Watcher vorher ankündigen).
         let dest = dir.join(&file_name);
+        self.suppress.register(src, None);
+        self.suppress.register(&dest, Some(&blob.hash));
         if let Err(e) = move_file(&self.store, src, &dest, &blob) {
             let _ = fs::remove_dir(&dir); // nur wenn leer
             return Err(e);
@@ -164,6 +166,8 @@ impl LibraryService {
         if let Some(dir) = working_copy.parent() {
             fs::create_dir_all(dir).map_err(|e| super::io_err(dir)(e))?;
         }
+        self.suppress.register(src, None);
+        self.suppress.register(&working_copy, Some(&blob.hash));
         replace_file(&self.store, src, &working_copy, &blob)?;
         store_fingerprint(&*self.db.conn()?, file_id, &working_copy)?;
         if outcome.is_created() {
@@ -183,6 +187,54 @@ impl LibraryService {
         let path = self.working_copy_path(file_id)?;
         store_fingerprint(&*self.db.conn()?, file_id, &path)?;
         Ok(outcome)
+    }
+
+    /// Fall D: Ein unbekannter Unterordner taucht auf. Gehört er zu einem Projekt,
+    /// dessen Ordner verschwunden ist (umbenannt/verschoben)? Erkennung über
+    /// gleichen relativen Dateinamen + gleichen Inhalt wie HEAD. Bei Treffer wird
+    /// `folder_name` (und ein gleichlautender Anzeigename) aktualisiert.
+    pub fn reconcile_moved_folder(
+        &self,
+        new_folder: &str,
+        rel_name: &str,
+        path: &Path,
+    ) -> Result<Option<String>, LibraryError> {
+        let _guard = self.write_lock()?;
+        let (folders, files) = {
+            let conn = self.db.conn()?;
+            (
+                queries::project_folders(&conn)?,
+                queries::known_files(&conn)?,
+            )
+        };
+        let missing: Vec<(String, String)> = folders
+            .into_iter()
+            .filter(|(_, folder)| !self.root().join(folder).is_dir())
+            .collect();
+        if missing.is_empty() {
+            return Ok(None);
+        }
+        let hash = ObjectStore::hash_file(path).map_err(io_err(path))?.hash;
+        let found = missing.into_iter().find(|(project_id, _)| {
+            files.iter().any(|f| {
+                &f.project_id == project_id
+                    && naming::eq_ignore_case(&f.file_name, rel_name)
+                    && f.head_hash.as_deref() == Some(hash.as_str())
+            })
+        });
+        let Some((project_id, old_folder)) = found else {
+            return Ok(None);
+        };
+        let conn = self.db.conn()?;
+        conn.execute(
+            "UPDATE projects SET folder_name = ?1,
+                 name = CASE WHEN name = ?2 THEN ?1 ELSE name END
+             WHERE id = ?3",
+            rusqlite::params![new_folder, old_folder, project_id],
+        )?;
+        queries::refresh_search_index(&conn, &project_id)?;
+        tracing::info!(%old_folder, %new_folder, "Projektordner umbenannt erkannt");
+        Ok(Some(project_id))
     }
 
     /// Bereits vergebene Ordnernamen (Festplatte + DB), kleingeschrieben.
@@ -247,7 +299,13 @@ fn move_file(
     if dest.exists() {
         return Err(LibraryError::TargetExists(dest.to_path_buf()));
     }
-    replace_file(store, src, dest, blob)
+    let result = replace_file(store, src, dest, blob);
+    if result.is_err() && src.exists() && dest.exists() {
+        // Kopie angelegt, Original aber nicht entfernbar (z. B. gesperrt):
+        // Kopie zurücknehmen, damit ein erneuter Versuch sauber startet.
+        let _ = fs::remove_file(dest);
+    }
+    result
 }
 
 /// Setzt `src` an die Stelle von `dest`. Gleicher Datenträger: `rename`.
@@ -425,6 +483,73 @@ mod tests {
         assert_eq!(versions.len(), 3);
         assert_eq!(versions[1].message, BACKUP_BEFORE_ADOPT);
         assert_eq!(fs::read(&wc).unwrap(), b"aus dem Hauptordner");
+    }
+
+    #[test]
+    fn renamed_project_folder_is_recognized() {
+        let (dir, lib) = lib();
+        let src = dir.path().join("Benchy.3mf");
+        fs::write(&src, b"v1").unwrap();
+        let p = lib
+            .create_project_from_loose(
+                &src,
+                day(),
+                "2026-12-10T09:00:00.000Z",
+                VersionSource::Watch,
+                "x",
+            )
+            .unwrap();
+        fs::rename(
+            dir.path().join(&p.folder_name),
+            dir.path().join("Mein Benchy"),
+        )
+        .unwrap();
+        let moved = dir.path().join("Mein Benchy/Benchy.3mf");
+
+        // Andere Datei mit gleichem Namen, aber anderem Inhalt → kein Treffer.
+        fs::create_dir(dir.path().join("Fremd")).unwrap();
+        fs::write(dir.path().join("Fremd/Benchy.3mf"), b"anders").unwrap();
+        assert_eq!(
+            lib.reconcile_moved_folder("Fremd", "Benchy.3mf", &dir.path().join("Fremd/Benchy.3mf"))
+                .unwrap(),
+            None
+        );
+
+        let hit = lib
+            .reconcile_moved_folder("Mein Benchy", "Benchy.3mf", &moved)
+            .unwrap();
+        assert_eq!(hit.as_deref(), Some(p.project_id.as_str()));
+        let folder: String = lib
+            .db()
+            .conn()
+            .unwrap()
+            .query_row(
+                "SELECT folder_name FROM projects WHERE id = ?1",
+                [&p.project_id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(folder, "Mein Benchy");
+    }
+
+    #[test]
+    fn own_moves_are_suppressed_for_the_watcher() {
+        let (dir, lib) = lib();
+        let src = dir.path().join("Benchy.3mf");
+        fs::write(&src, b"v1").unwrap();
+        let p = lib
+            .create_project_from_loose(
+                &src,
+                day(),
+                "2026-12-10T09:00:00.000Z",
+                VersionSource::Watch,
+                "x",
+            )
+            .unwrap();
+        assert!(lib.suppress().is_suppressed(&src));
+        assert!(lib
+            .suppress()
+            .is_suppressed(&dir.path().join(&p.folder_name).join("Benchy.3mf")));
     }
 
     #[test]

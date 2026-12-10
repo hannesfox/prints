@@ -12,8 +12,8 @@ mod hide_windows;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -23,6 +23,7 @@ use crate::vcs::{
     commit, gc, history, restore, verify, CommitOutcome, ObjectStore, VcsError, VersionInfo,
     VersionSource,
 };
+use crate::watcher::suppress::SuppressList;
 
 /// Name des internen Ordners innerhalb der Bibliothek.
 pub const INTERNAL_DIR: &str = ".printvault";
@@ -135,6 +136,13 @@ pub struct LibraryService {
     vcs_lock: Mutex<()>,
     /// „Maximal N Versionen pro Datei behalten“ (0 = unbegrenzt).
     max_versions: AtomicU32,
+    /// Einstellung „Unterordner als Projekte übernehmen“ (für den Watcher).
+    subfolders_as_projects: AtomicBool,
+    /// Eigene Schreibvorgänge, die der Watcher ignorieren soll.
+    suppress: Arc<SuppressList>,
+    /// Serialisiert ganze Vorgänge (Import-Lauf, Watcher-Stapel), damit nicht zwei
+    /// davon gleichzeitig dieselbe lose Datei einsortieren.
+    ops_lock: Mutex<()>,
 }
 
 impl LibraryService {
@@ -169,6 +177,9 @@ impl LibraryService {
             store,
             vcs_lock: Mutex::new(()),
             max_versions: AtomicU32::new(0),
+            subfolders_as_projects: AtomicBool::new(true),
+            suppress: Arc::new(SuppressList::default()),
+            ops_lock: Mutex::new(()),
         })
     }
 
@@ -192,6 +203,23 @@ impl LibraryService {
     pub fn project_count(&self) -> Result<u64, LibraryError> {
         let conn = self.db.conn()?;
         Ok(queries::count_projects(&conn)?)
+    }
+
+    pub fn suppress(&self) -> &Arc<SuppressList> {
+        &self.suppress
+    }
+
+    /// Sperre für einen ganzen Vorgang (Import-Lauf, Watcher-Stapel).
+    pub fn begin_operation(&self) -> Result<MutexGuard<'_, ()>, LibraryError> {
+        self.ops_lock.lock().map_err(|_| LibraryError::Poisoned)
+    }
+
+    pub fn set_subfolders_as_projects(&self, value: bool) {
+        self.subfolders_as_projects.store(value, Ordering::Relaxed);
+    }
+
+    pub fn subfolders_as_projects(&self) -> bool {
+        self.subfolders_as_projects.load(Ordering::Relaxed)
     }
 
     pub fn set_max_versions_per_file(&self, max: u32) {
@@ -258,6 +286,8 @@ impl LibraryService {
     }
 
     pub fn export_version(&self, version_id: &str, target: &Path) -> Result<(), LibraryError> {
+        let version = history::get_version(&*self.db.conn()?, version_id)?;
+        self.suppress.register(target, Some(&version.blob_hash));
         Ok(restore::export_version(
             &self.db,
             &self.store,

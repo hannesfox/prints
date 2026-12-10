@@ -39,3 +39,18 @@ Kurz und datiert. Abweichungen von CLAUDE.md und nicht dort geregelte Entscheidu
 - **`ImportReport`** enthält zusätzlich `updated` (bekannte Datei mit neuem Inhalt) und `projectIds` (für `library://changed`).
 - **Projekt-`created_at`/`updated_at`** neuer Projekte aus losen Dateien = Änderungsdatum der Datei.
 - **Fortschritts-Events** höchstens alle 100 ms, das letzte (done = total) immer. Gleichzeitig läuft immer nur ein Import (`import_running`).
+
+## 2026-12-10 – M4 Watcher
+
+- **Aufbau:** `notify-debouncer-full` 0.8 (bringt `notify` 9 mit, daher kein eigener `notify`-Eintrag) leitet über einen `tokio::sync::mpsc`-Kanal an **einen** Worker-Thread weiter. Wartende Events werden zu einem Stapel zusammengefasst. Die Verarbeitung (`watcher::Processor`) ist ohne Tauri testbar und liefert `WatchOutcome`s; `tasks.rs` macht daraus Events.
+- **Filter schon im notify-Callback:** Alles unter `.printvault/` wird verworfen, sonst entstünde durch die WAL-Schreibvorgänge der DB ein Dauerstrom an Events.
+- **Stabilitätsprüfung pro Stapel:** ein gemeinsames Warteintervall für alle Dateien statt 1 s pro Datei. Wichtig, wenn ein ganzer Ordner hineinkopiert wird.
+- **Vorgangs-Lock (`LibraryService::begin_operation`):** Import-Lauf und Watcher-Stapel schließen sich gegenseitig aus. Sonst könnten Re-Scan und Watcher dieselbe lose Datei gleichzeitig einsortieren, und es entstünde ein Duplikat-Projekt.
+- **„Fehlt“-Status wird nicht gespeichert,** sondern beim Anzeigen live geprüft (Existenz der Arbeitskopie). Der Watcher meldet bei Löschungen nur `library://changed`. So kann der Zustand nie veralten.
+- **Umbenannte Projektordner** (Fall D) erkennt `reconcile_moved_folder`: Gleicher relativer Dateiname und gleicher HEAD-Inhalt in einem Projekt, dessen Ordner fehlt, ergibt einen Treffer, und `folder_name` wird aktualisiert. Hatte das Projekt den Ordnernamen als Anzeigenamen, wird der Anzeigename mit umbenannt. Das greift im Watcher und beim Re-Scan.
+- **Watcher läuft erst nach der Ersteinrichtung.** Beim Ordnerwechsel in den Einstellungen gibt es zuerst nur eine Vorschau (`preview_library`, ohne Nebenwirkungen). Erst „Wechseln & einlesen“ öffnet die Bibliothek und importiert, danach startet der Watcher. Damit wird nichts verschoben, bevor der Nutzer zugestimmt hat.
+- **Stiller Re-Scan** alle `rescanIntervalMinutes` (Standard 5, 0 = aus) und beim Fokussieren des Fensters (höchstens 1×/min). Er überspringt Dateien, die in den letzten 15 s geändert wurden (`skip_recent`); die übernimmt der Watcher nach seiner Stabilitätsprüfung.
+- **Gesperrte Dateien (Windows):** Ein-/Aussortieren wird mit Backoff 1/2/4/8/15 s wiederholt (≈ 30 s). Scheitert beim Verschieben nur das Löschen des Originals, wird die Kopie am Ziel zurückgenommen, damit ein neuer Versuch sauber startet.
+- **Polling-Fallback**, wenn das native Watching nicht startet (z. B. inotify-Limit). Der Nutzer bekommt einen Hinweis mit `fs.inotify.max_user_watches`.
+- **Unterdrückung eigener Schreibvorgänge:** Organizer, Restore und Export tragen Quelle (`None` = soll verschwinden) und Ziel (erwarteter Hash) für 5 s ein, case-insensitive. Hat die Datei inzwischen anderen Inhalt, wird das Event nicht unterdrückt.
+- **Manuell zu testen:** Abnahme M4 mit echten Slicern (Bambu Studio, OrcaSlicer, PrusaSlicer); Windows-Sperren; Linux mit sehr vielen Ordnern (Polling-Fallback).

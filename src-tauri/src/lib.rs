@@ -9,8 +9,9 @@ pub mod library;
 pub mod state;
 pub mod tasks;
 pub mod vcs;
+pub mod watcher;
 
-use tauri::Manager;
+use tauri::{Manager, WindowEvent};
 use tauri_plugin_log::{Target, TargetKind};
 
 use crate::state::AppState;
@@ -38,13 +39,20 @@ pub fn run() {
             let state = AppState::new(settings);
             state.open_configured_library();
             app.manage(state);
+            tasks::ensure_watcher(app.handle());
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::Focused(true) = event {
+                tasks::on_focus(window.app_handle());
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
             commands::update_settings,
             commands::set_library_path,
             commands::get_library_status,
+            commands::preview_library,
             commands::start_import,
             commands::rescan_library,
             commands::list_versions,

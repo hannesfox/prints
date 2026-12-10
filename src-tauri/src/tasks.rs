@@ -1,26 +1,61 @@
-//! Hintergrundaufgaben mit Events ans Frontend.
+//! Hintergrundaufgaben mit Events ans Frontend: Import, Watcher, Re-Scans.
 
+use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::error::AppError;
 use crate::library::importer::{self, ImportIssue, ImportOptions, ImportReport};
 use crate::state::AppState;
+use crate::watcher::{self, WatchConfig, WatchOutcome, WatchSignal};
 
 pub const EVT_IMPORT_PROGRESS: &str = "import://progress";
 pub const EVT_IMPORT_FINISHED: &str = "import://finished";
 pub const EVT_LIBRARY_CHANGED: &str = "library://changed";
+pub const EVT_NEW_VERSION: &str = "library://new-version";
+pub const EVT_NEW_PROJECT: &str = "library://new-project";
+pub const EVT_WATCHER_ERROR: &str = "watcher://error";
 
 /// Höchstens so oft Fortschritt senden.
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
+/// Wie oft geprüft wird, ob ein periodischer Re-Scan fällig ist.
+const RESCAN_TICK: Duration = Duration::from_secs(30);
+/// Re-Scan beim Fokussieren höchstens so oft.
+const FOCUS_RESCAN_MIN: Duration = Duration::from_secs(60);
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LibraryChanged {
     pub project_ids: Vec<String>,
 }
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NewVersion<'a> {
+    project_id: &'a str,
+    file_name: &'a str,
+    number: u32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NewProject<'a> {
+    project_id: &'a str,
+    name: &'a str,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct WatcherError {
+    message: String,
+}
+
+fn emit_changed(app: &AppHandle, project_ids: Vec<String>) {
+    let _ = app.emit(EVT_LIBRARY_CHANGED, LibraryChanged { project_ids });
+}
+
+// ── Import ───────────────────────────────────────────────────────────────
 
 /// Startet Import/Re-Scan im Hintergrund und kehrt sofort zurück.
 pub fn spawn_import(
@@ -52,13 +87,10 @@ pub fn spawn_import(
             Ok(Err(e)) => failed(e.to_string()),
             Err(e) => failed(e.to_string()),
         };
-        let _ = handle.emit(
-            EVT_LIBRARY_CHANGED,
-            LibraryChanged {
-                project_ids: report.project_ids.clone(),
-            },
-        );
+        emit_changed(&handle, report.project_ids.clone());
         let _ = handle.emit(EVT_IMPORT_FINISHED, report);
+        // Nach dem (ersten) Import mit der Überwachung beginnen.
+        ensure_watcher(&handle);
     });
     Ok(())
 }
@@ -71,5 +103,164 @@ fn failed(message: String) -> ImportReport {
             message,
         }],
         ..Default::default()
+    }
+}
+
+/// Stiller Re-Scan (periodisch / beim Fokussieren): keine Fortschritts-Events,
+/// frisch geänderte Dateien bleiben dem Watcher überlassen.
+pub fn quiet_rescan(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let Ok(guard) = state.begin_import() else {
+        return; // läuft schon etwas
+    };
+    let (Ok(lib), Ok(settings)) = (state.library(), state.settings()) else {
+        return;
+    };
+    let options = ImportOptions {
+        subfolders_as_projects: settings.import_subfolders_as_projects,
+        skip_recent: true,
+    };
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = guard;
+        match importer::run_import(&lib, options, &mut |_| {}) {
+            Ok(r) => {
+                if r.imported + r.updated > 0 {
+                    emit_changed(&handle, r.project_ids);
+                }
+                for e in r.errors {
+                    tracing::warn!(path = %e.path, message = %e.message, "Re-Scan: Datei nicht übernommen");
+                }
+            }
+            Err(e) => tracing::warn!(error = %e, "Re-Scan fehlgeschlagen"),
+        }
+    });
+}
+
+/// Fenster hat den Fokus bekommen.
+pub fn on_focus(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    if state.watcher_running() && state.focus_rescan_due(FOCUS_RESCAN_MIN) {
+        quiet_rescan(app);
+    }
+}
+
+// ── Watcher ──────────────────────────────────────────────────────────────
+
+/// Startet den Watcher, falls die Ersteinrichtung abgeschlossen ist, eine
+/// Bibliothek offen ist und noch keiner läuft.
+pub fn ensure_watcher(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let ready = state
+        .settings()
+        .map(|s| s.onboarding_completed)
+        .unwrap_or(false);
+    if !ready || state.watcher_running() {
+        return;
+    }
+    let Ok(lib) = state.library() else { return };
+    let handle = app.clone();
+    match watcher::start(lib, WatchConfig::default(), move |sig| {
+        emit_signal(&handle, sig)
+    }) {
+        Ok(h) => {
+            let stop = h.stop_flag();
+            state.set_watcher(Some(h));
+            spawn_periodic_rescan(app.clone(), stop);
+        }
+        Err(e) => {
+            tracing::error!(error = %e, "Watcher konnte nicht gestartet werden");
+            let _ = app.emit(
+                EVT_WATCHER_ERROR,
+                WatcherError {
+                    message: format!("Dateiüberwachung nicht möglich: {e}"),
+                },
+            );
+        }
+    }
+}
+
+fn spawn_periodic_rescan(app: AppHandle, stop: std::sync::Arc<std::sync::atomic::AtomicBool>) {
+    use std::sync::atomic::Ordering;
+    tauri::async_runtime::spawn(async move {
+        let mut last = Instant::now();
+        loop {
+            tokio::time::sleep(RESCAN_TICK).await;
+            if stop.load(Ordering::SeqCst) {
+                break;
+            }
+            let minutes = app
+                .state::<AppState>()
+                .settings()
+                .map(|s| s.rescan_interval_minutes)
+                .unwrap_or(0);
+            if minutes > 0 && last.elapsed() >= Duration::from_secs(u64::from(minutes) * 60) {
+                quiet_rescan(&app);
+                last = Instant::now();
+            }
+        }
+    });
+}
+
+fn emit_signal(app: &AppHandle, signal: WatchSignal) {
+    match signal {
+        WatchSignal::Batch(outcomes) => {
+            let mut changed = BTreeSet::new();
+            for o in &outcomes {
+                match o {
+                    WatchOutcome::NewProject { project_id, name } => {
+                        changed.insert(project_id.clone());
+                        let _ = app.emit(EVT_NEW_PROJECT, NewProject { project_id, name });
+                    }
+                    WatchOutcome::NewVersion {
+                        project_id,
+                        file_name,
+                        number,
+                    } => {
+                        changed.insert(project_id.clone());
+                        let _ = app.emit(
+                            EVT_NEW_VERSION,
+                            NewVersion {
+                                project_id,
+                                file_name,
+                                number: *number,
+                            },
+                        );
+                    }
+                    WatchOutcome::NewFile { project_id, .. }
+                    | WatchOutcome::ProjectMoved { project_id, .. }
+                    | WatchOutcome::Changed { project_id } => {
+                        changed.insert(project_id.clone());
+                    }
+                    WatchOutcome::Failed { path, message } => {
+                        tracing::warn!(%path, %message, "Watcher: Datei nicht übernommen");
+                        let message = if path.is_empty() {
+                            message.clone()
+                        } else {
+                            format!("{path}: {message}")
+                        };
+                        let _ = app.emit(EVT_WATCHER_ERROR, WatcherError { message });
+                    }
+                }
+            }
+            if !changed.is_empty() {
+                emit_changed(app, changed.into_iter().collect());
+            }
+        }
+        WatchSignal::Error(message) => {
+            tracing::warn!(%message, "Watcher-Fehler");
+            let _ = app.emit(EVT_WATCHER_ERROR, WatcherError { message });
+        }
+        WatchSignal::PollingFallback(reason) => {
+            let _ = app.emit(
+                EVT_WATCHER_ERROR,
+                WatcherError {
+                    message: format!(
+                        "Die Dateiüberwachung läuft im langsameren Abfragemodus ({reason}). \
+                         Unter Linux hilft es, fs.inotify.max_user_watches zu erhöhen."
+                    ),
+                },
+            );
+        }
     }
 }

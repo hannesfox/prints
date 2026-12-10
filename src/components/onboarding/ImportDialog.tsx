@@ -1,32 +1,43 @@
+import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useStartImport } from "@/hooks/useImport";
-import { useSettings } from "@/hooks/useSettings";
+import { useSetLibraryPath, useSettings } from "@/hooks/useSettings";
 import { errorMessage } from "@/lib/errors";
 import { useImportStore } from "@/store/import";
 import { t } from "@/i18n/de";
 import { ImportPanel } from "./ImportPanel";
 
-/** Import nach einem Wechsel des Bibliotheksordners. */
+/** Ordnerwechsel: Vorschau → Bestätigen → Bibliothek öffnen und einlesen. */
 export function ImportDialog() {
   const { dialogPreview, phase, closeDialog } = useImportStore();
   const { data: settings } = useSettings();
+  const setPath = useSetLibraryPath();
   const start = useStartImport();
 
+  const confirm = useMutation({
+    mutationFn: async (path: string) => {
+      await setPath.mutateAsync({ path });
+      await start.mutateAsync({
+        subfoldersAsProjects: settings?.importSubfoldersAsProjects ?? true,
+        skipRecent: false,
+      });
+    },
+  });
+  const busy = phase === "running" || confirm.isPending;
+
   return (
-    <Dialog
-      open={dialogPreview !== null}
-      onOpenChange={(open) => !open && phase !== "running" && closeDialog()}
-    >
-      <DialogContent className="sm:max-w-md" showCloseButton={phase !== "running"}>
+    <Dialog open={dialogPreview !== null} onOpenChange={(open) => !open && !busy && closeDialog()}>
+      <DialogContent className="sm:max-w-md" showCloseButton={!busy}>
         <DialogHeader>
           <DialogTitle>{t.importer.dialogTitle}</DialogTitle>
         </DialogHeader>
-        <div className="text-sm text-muted-foreground">
+        <div className="space-y-3 text-sm text-muted-foreground">
           {dialogPreview && <ImportPanel preview={dialogPreview} />}
-          {start.isError && (
-            <p role="alert" className="mt-2 text-destructive">
-              {errorMessage(start.error)}
+          {phase === "idle" && <p className="text-xs">{t.importer.switchHint}</p>}
+          {confirm.isError && (
+            <p role="alert" className="text-destructive">
+              {errorMessage(confirm.error)}
             </p>
           )}
         </div>
@@ -35,16 +46,11 @@ export function ImportDialog() {
             <Button onClick={closeDialog}>{t.common.close}</Button>
           ) : (
             <>
-              <Button variant="ghost" onClick={closeDialog} disabled={phase === "running"}>
-                {t.importer.later}
+              <Button variant="ghost" onClick={closeDialog} disabled={busy}>
+                {t.common.cancel}
               </Button>
-              <Button
-                disabled={phase === "running"}
-                onClick={() =>
-                  start.mutate({ subfoldersAsProjects: settings?.importSubfoldersAsProjects ?? true })
-                }
-              >
-                {phase === "running" ? t.importer.running : t.importer.start}
+              <Button disabled={busy || !dialogPreview} onClick={() => dialogPreview && confirm.mutate(dialogPreview.libraryPath)}>
+                {busy ? t.importer.running : t.importer.switchAndImport}
               </Button>
             </>
           )}

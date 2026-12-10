@@ -21,6 +21,10 @@ export const updateSettings = (patch: SettingsPatch) =>
 export const setLibraryPath = (path: string, createIfMissing = false) =>
   invoke<ImportPreview>("set_library_path", { path, createIfMissing });
 
+/** Vorschau für einen Ordnerwechsel – ändert nichts. */
+export const previewLibrary = (path: string) =>
+  invoke<ImportPreview>("preview_library", { path });
+
 export const getLibraryStatus = () =>
   invoke<LibraryStatus>("get_library_status");
 
