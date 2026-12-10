@@ -2,6 +2,7 @@
 //! Ohne Tauri testbar; das Speichern der Einstellungen übernimmt die Command-Schicht.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
 use serde::Serialize;
@@ -37,6 +38,16 @@ pub struct AppState {
     settings: Mutex<Settings>,
     library: RwLock<Option<Arc<LibraryService>>>,
     open_error: Mutex<Option<String>>,
+    importing: Arc<AtomicBool>,
+}
+
+/// Markiert einen laufenden Import; gibt die Sperre beim Verwerfen frei.
+pub struct ImportGuard(Arc<AtomicBool>);
+
+impl Drop for ImportGuard {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
 }
 
 fn poisoned() -> AppError {
@@ -49,6 +60,7 @@ impl AppState {
             settings: Mutex::new(settings),
             library: RwLock::new(None),
             open_error: Mutex::new(None),
+            importing: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -81,6 +93,14 @@ impl AppState {
         if let Ok(mut slot) = self.open_error.lock() {
             *slot = err;
         }
+    }
+
+    /// Nur ein Import gleichzeitig.
+    pub fn begin_import(&self) -> Result<ImportGuard, AppError> {
+        if self.importing.swap(true, Ordering::SeqCst) {
+            return Err(AppError::ImportRunning);
+        }
+        Ok(ImportGuard(self.importing.clone()))
     }
 
     pub fn settings(&self) -> Result<Settings, AppError> {
@@ -195,6 +215,15 @@ mod tests {
         assert!(!target.exists());
         state.set_library_path(&target, true).unwrap();
         assert!(target.join(".printvault/library.db").is_file());
+    }
+
+    #[test]
+    fn only_one_import_at_a_time() {
+        let state = AppState::new(Settings::default());
+        let guard = state.begin_import().unwrap();
+        assert!(matches!(state.begin_import(), Err(AppError::ImportRunning)));
+        drop(guard);
+        assert!(state.begin_import().is_ok());
     }
 
     #[test]

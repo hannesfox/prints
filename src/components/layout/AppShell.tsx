@@ -1,6 +1,8 @@
 import { PanelLeftOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyLibrary } from "@/components/library/EmptyLibrary";
+import { LibraryPlaceholder } from "@/components/library/LibraryPlaceholder";
+import { ImportDialog } from "@/components/onboarding/ImportDialog";
 import { LibraryOpenError } from "@/components/library/LibraryOpenError";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { useLibraryStatus } from "@/hooks/useSettings";
@@ -23,6 +25,8 @@ export function AppShell() {
   let content = null;
   if (status?.error || (status && !status.libraryId)) {
     content = <LibraryOpenError message={status.error ?? t.library.openError} />;
+  } else if (status && status.projectCount > 0) {
+    content = <LibraryPlaceholder count={status.projectCount} />;
   } else if (status) {
     content = <EmptyLibrary folder={status.libraryPath ?? ""} />;
   }
@@ -50,6 +54,7 @@ export function AppShell() {
         <div className="min-h-0 flex-1 overflow-auto">{content}</div>
       </main>
       <SettingsDialog />
+      <ImportDialog />
     </div>
   );
 }

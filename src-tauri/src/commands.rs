@@ -7,7 +7,9 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::config::{self, Settings, SettingsPatch};
 use crate::error::AppError;
+use crate::library::importer::ImportOptions;
 use crate::state::{AppState, ImportPreview, LibraryStatus};
+use crate::tasks;
 use crate::vcs::gc::{GcReport, StorageStats};
 use crate::vcs::history::MetaDiff;
 use crate::vcs::verify::VerifyReport;
@@ -57,6 +59,27 @@ pub async fn set_library_path(
 #[tauri::command]
 pub async fn get_library_status(state: State<'_, AppState>) -> Result<LibraryStatus, AppError> {
     state.status()
+}
+
+// ── Import ───────────────────────────────────────────────────────────────
+
+/// Startet den Import im Hintergrund (Fortschritt per `import://progress`).
+#[tauri::command]
+pub async fn start_import(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    options: ImportOptions,
+) -> Result<(), AppError> {
+    tasks::spawn_import(&app, &state, options)
+}
+
+/// „Ordner neu einlesen“ mit den Import-Optionen aus den Einstellungen.
+#[tauri::command]
+pub async fn rescan_library(app: AppHandle, state: State<'_, AppState>) -> Result<(), AppError> {
+    let options = ImportOptions {
+        subfolders_as_projects: state.settings()?.import_subfolders_as_projects,
+    };
+    tasks::spawn_import(&app, &state, options)
 }
 
 // ── Versionen ────────────────────────────────────────────────────────────

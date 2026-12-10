@@ -19,6 +19,8 @@ pub enum AppError {
     Db(#[from] DbError),
     #[error(transparent)]
     Config(#[from] ConfigError),
+    #[error("Es läuft bereits ein Import.")]
+    ImportRunning,
     #[error("Interner Fehler: {0}")]
     Internal(String),
 }
@@ -27,6 +29,7 @@ impl AppError {
     pub fn code(&self) -> &'static str {
         match self {
             Self::NoLibrary => "no_library",
+            Self::ImportRunning => "import_running",
             Self::Library(LibraryError::NotADirectory(_)) => "invalid_library_path",
             Self::Library(LibraryError::FormatTooNew { .. }) => "library_too_new",
             Self::Library(LibraryError::InvalidLibraryJson { .. }) => "library_corrupt",
@@ -40,6 +43,10 @@ impl AppError {
                 VcsError::Db(_) => "database",
             },
             Self::Library(LibraryError::Poisoned) => "internal",
+            Self::Library(LibraryError::UnsupportedFile(_)) => "unsupported_file",
+            Self::Library(LibraryError::TargetExists(_)) => "target_exists",
+            Self::Library(LibraryError::ChangedDuringMove(_)) => "changed_during_move",
+            Self::Library(LibraryError::InvalidPathEncoding(_)) => "invalid_path",
             Self::Config(_) => "settings",
             Self::Internal(_) => "internal",
         }

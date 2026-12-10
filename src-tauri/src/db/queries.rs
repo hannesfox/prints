@@ -81,3 +81,77 @@ pub fn file_location(conn: &Connection, file_id: &str) -> Result<Option<FileLoca
         )
         .optional()?)
 }
+
+/// Alle Ordnernamen der Projekte.
+pub fn project_folders(conn: &Connection) -> Result<Vec<(String, String)>, DbError> {
+    let mut stmt = conn.prepare("SELECT id, folder_name FROM projects")?;
+    let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Bekannte Datei mit HEAD-Hash und Fingerabdruck der Arbeitskopie.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KnownFile {
+    pub file_id: String,
+    pub project_id: String,
+    pub file_name: String,
+    pub head_hash: Option<String>,
+    pub project_updated_at: String,
+    pub seen_size: Option<i64>,
+    pub seen_mtime_ns: Option<i64>,
+}
+
+pub fn known_files(conn: &Connection) -> Result<Vec<KnownFile>, DbError> {
+    let mut stmt = conn.prepare(
+        "SELECT f.id, f.project_id, f.file_name, v.blob_hash, p.updated_at, f.seen_size, f.seen_mtime_ns
+         FROM files f
+         JOIN projects p ON p.id = f.project_id
+         LEFT JOIN versions v ON v.id = f.head_version_id",
+    )?;
+    let rows = stmt.query_map([], |r| {
+        Ok(KnownFile {
+            file_id: r.get(0)?,
+            project_id: r.get(1)?,
+            file_name: r.get(2)?,
+            head_hash: r.get(3)?,
+            project_updated_at: r.get(4)?,
+            seen_size: r.get(5)?,
+            seen_mtime_ns: r.get(6)?,
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Fingerabdruck (Größe, mtime) der Arbeitskopie merken.
+pub fn set_fingerprint(
+    conn: &Connection,
+    file_id: &str,
+    size: i64,
+    mtime_ns: Option<i64>,
+) -> Result<(), DbError> {
+    conn.execute(
+        "UPDATE files SET seen_size = ?1, seen_mtime_ns = ?2 WHERE id = ?3",
+        params![size, mtime_ns, file_id],
+    )?;
+    Ok(())
+}
+
+/// Suchindex eines Projekts neu aufbauen (Name, Dateinamen, Tags, Notizen).
+pub fn refresh_search_index(conn: &Connection, project_id: &str) -> Result<(), DbError> {
+    conn.execute(
+        "DELETE FROM search_index WHERE project_id = ?1",
+        [project_id],
+    )?;
+    conn.execute(
+        "INSERT INTO search_index (project_id, name, file_names, tags, notes)
+         SELECT p.id, p.name,
+           COALESCE((SELECT group_concat(file_name, ' ') FROM files
+                     WHERE project_id = p.id AND deleted_at IS NULL), ''),
+           COALESCE((SELECT group_concat(t.name, ' ') FROM project_tags pt
+                     JOIN tags t ON t.id = pt.tag_id WHERE pt.project_id = p.id), ''),
+           p.notes
+         FROM projects p WHERE p.id = ?1",
+        [project_id],
+    )?;
+    Ok(())
+}

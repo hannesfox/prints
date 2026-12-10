@@ -2,6 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   GcReport,
+  ImportOptions,
   ImportPreview,
   LibraryStatus,
   MetaDiff,
@@ -22,6 +23,15 @@ export const setLibraryPath = (path: string, createIfMissing = false) =>
 
 export const getLibraryStatus = () =>
   invoke<LibraryStatus>("get_library_status");
+
+// ── Import ────────────────────────────────────────────────────────────────
+
+/** Startet den Import im Hintergrund; Fortschritt über Events. */
+export const startImport = (options: ImportOptions) =>
+  invoke<void>("start_import", { options });
+
+/** „Ordner neu einlesen“ mit den Optionen aus den Einstellungen. */
+export const rescanLibrary = () => invoke<void>("rescan_library");
 
 // ── Versionen ─────────────────────────────────────────────────────────────
 

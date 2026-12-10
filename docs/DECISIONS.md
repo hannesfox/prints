@@ -27,3 +27,15 @@ Kurz und datiert. Abweichungen von CLAUDE.md und nicht dort geregelte Entscheidu
 - **Verwaiste Blob-Dateien** (Commit abgebrochen) löscht GC erst nach 1 h, um einen gleichzeitig laufenden Commit nicht zu stören.
 - **Arbeitskopien und Exporte** werden nie per `fs::copy` geschrieben: Das würde das Read-only-Attribut des Blobs mitkopieren. Stattdessen wird gestreamt, der Hash geprüft und die Zwischendatei umbenannt.
 - **`VersionInfo`** enthält zusätzlich `restoredFromNumber` und `isHead` für die Zeitleiste.
+
+## 2026-12-10 – M3 Import & Organizer
+
+- **Migration 0002 (`files.seen_size`, `files.seen_mtime_ns`):** Fingerabdruck der Arbeitskopie beim letzten Abgleich. Ein Re-Scan (bald auch periodisch) hasht nur Dateien, bei denen Größe oder mtime abweichen. Ein fehlender oder veralteter Fingerabdruck führt zu einem einmaligen Hash-Vergleich.
+- **Reihenfolge beim Einsortieren:** erst Blob sichern, dann Ordner anlegen, dann verschieben, dann DB-Transaktion. Bricht der Vorgang nach dem Verschieben ab, liegt die Datei in einem Projektordner ohne DB-Eintrag. Der nächste Re-Scan übernimmt sie als Ordner-Projekt.
+- **Verschieben über Laufwerksgrenzen:** Scheitert `rename`, wird aus dem bereits geprüften Blob kopiert. Das Original wird nur gelöscht, wenn sein Hash noch dem gesicherten Stand entspricht.
+- **Re-Scan einer bestehenden Bibliothek** (bereits Projekte vorhanden): Für lose Dateien im Hauptordner gilt Fall A. Hat eine bekannte Datei denselben Namen, wird die lose Datei eine neue Version davon (zuletzt aktualisiertes Projekt bei mehreren Treffern). Beim Erst-Import wird jede lose Datei ein neues Projekt (Abschnitt 9).
+- **Fall A sichert vorher die Arbeitskopie:** Weicht sie vom HEAD ab, entsteht zuerst die Version „Automatisch gesichert vor dem Übernehmen“.
+- **Option „Unterordner als Projekte übernehmen“ aus:** Dateien aus unbekannten Unterordnern werden wie lose Dateien in eigene Projektordner verschoben. Andere Dateien und die leeren Ordner bleiben unangetastet.
+- **`ImportReport`** enthält zusätzlich `updated` (bekannte Datei mit neuem Inhalt) und `projectIds` (für `library://changed`).
+- **Projekt-`created_at`/`updated_at`** neuer Projekte aus losen Dateien = Änderungsdatum der Datei.
+- **Fortschritts-Events** höchstens alle 100 ms, das letzte (done = total) immer. Gleichzeitig läuft immer nur ein Import (`import_running`).

@@ -8,7 +8,10 @@ use std::sync::{Mutex, MutexGuard};
 use rusqlite::Connection;
 
 /// Nummerierte Migrationen. Index 0 = Migration 1 usw. Nur anhängen, nie ändern.
-const MIGRATIONS: &[&str] = &[include_str!("migrations/0001_init.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("migrations/0001_init.sql"),
+    include_str!("migrations/0002_file_fingerprint.sql"),
+];
 
 /// Schema-Version nach Anwendung aller Migrationen.
 pub const SCHEMA_VERSION: u32 = MIGRATIONS.len() as u32;
@@ -121,6 +124,39 @@ mod tests {
         Database::open(&path).unwrap();
         let db = Database::open(&path).unwrap();
         assert_eq!(db.schema_version().unwrap(), SCHEMA_VERSION);
+    }
+
+    #[test]
+    fn upgrades_existing_v1_database_keeping_data() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("library.db");
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(MIGRATIONS[0]).unwrap();
+            conn.pragma_update(None, "user_version", 1).unwrap();
+            conn.execute(
+                "INSERT INTO projects (id, name, folder_name, created_at, updated_at) VALUES ('p', 'Benchy', 'Benchy_2026-12-10', 'x', 'x')",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO files (id, project_id, file_name, kind) VALUES ('f', 'p', 'Benchy.3mf', '3mf')",
+                [],
+            )
+            .unwrap();
+        }
+        let db = Database::open(&path).unwrap();
+        assert_eq!(db.schema_version().unwrap(), SCHEMA_VERSION);
+        let conn = db.conn().unwrap();
+        let (name, seen): (String, Option<i64>) = conn
+            .query_row(
+                "SELECT file_name, seen_size FROM files WHERE id = 'f'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(name, "Benchy.3mf");
+        assert_eq!(seen, None);
     }
 
     #[test]

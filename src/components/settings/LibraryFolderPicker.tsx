@@ -1,7 +1,9 @@
 import { Button } from "@/components/ui/button";
 import { useChangeLibraryFolder } from "@/hooks/useChangeLibraryFolder";
+import { useRescanLibrary } from "@/hooks/useImport";
 import { useLibraryStatus } from "@/hooks/useSettings";
 import { errorMessage } from "@/lib/errors";
+import { useImportStore } from "@/store/import";
 import { t } from "@/i18n/de";
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -18,6 +20,8 @@ function Row({ label, value }: { label: string; value: string }) {
 export function LibraryFolderPicker() {
   const { data: status } = useLibraryStatus();
   const change = useChangeLibraryFolder();
+  const rescan = useRescanLibrary();
+  const importing = useImportStore((s) => s.phase === "running");
 
   return (
     <div className="space-y-3">
@@ -26,13 +30,21 @@ export function LibraryFolderPicker() {
         <Row label={t.settings.libraryId} value={status?.libraryId ?? "–"} />
         <Row label={t.settings.projects} value={String(status?.projectCount ?? 0)} />
       </dl>
-      <Button variant="outline" onClick={change.run} disabled={change.isPending}>
-        {t.settings.changeFolder}
-      </Button>
-      {change.error != null && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(change.error)}
-        </p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={change.run} disabled={change.isPending || importing}>
+          {t.settings.changeFolder}
+        </Button>
+        <Button variant="outline" onClick={() => rescan.mutate()} disabled={importing}>
+          {importing ? t.importer.running : t.importer.rescan}
+        </Button>
+      </div>
+      {[change.error, rescan.error].map(
+        (err, i) =>
+          err != null && (
+            <p key={i} role="alert" className="text-sm text-destructive">
+              {errorMessage(err)}
+            </p>
+          ),
       )}
     </div>
   );

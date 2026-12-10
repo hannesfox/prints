@@ -3,6 +3,7 @@ import { Boxes, PartyPopper } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ImportPreview } from "@/api/types";
 import { useUpdateSettings } from "@/hooks/useSettings";
+import { useImportStore } from "@/store/import";
 import { t } from "@/i18n/de";
 import { FilesStep } from "./FilesStep";
 import { FolderStep } from "./FolderStep";
@@ -26,6 +27,7 @@ export function FirstRunWizard() {
         total={total}
         onBack={() => setStep("welcome")}
         onChosen={(p) => {
+          useImportStore.getState().reset();
           setPreview(p);
           setStep("files");
         }}

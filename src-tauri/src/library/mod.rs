@@ -3,6 +3,8 @@
 //! Aufbau auf der Festplatte: siehe CLAUDE.md, Abschnitt 5.
 
 pub mod importer;
+pub mod naming;
+pub mod organizer;
 
 #[cfg(windows)]
 mod hide_windows;
@@ -53,6 +55,20 @@ pub enum LibraryError {
     Vcs(#[from] VcsError),
     #[error("Die Bibliothek ist nach einem früheren Fehler blockiert.")]
     Poisoned,
+    #[error("„{0}“ ist keine unterstützte 3D-Datei.")]
+    UnsupportedFile(PathBuf),
+    #[error("„{0}“ existiert bereits und wird nicht überschrieben.")]
+    TargetExists(PathBuf),
+    #[error("„{0}“ wurde während des Verschiebens geändert. Bitte erneut versuchen.")]
+    ChangedDuringMove(PathBuf),
+    #[error("Der Pfad „{0}“ enthält Zeichen, die nicht verarbeitet werden können.")]
+    InvalidPathEncoding(PathBuf),
+}
+
+impl From<rusqlite::Error> for LibraryError {
+    fn from(e: rusqlite::Error) -> Self {
+        Self::Db(DbError::Sqlite(e))
+    }
 }
 
 fn io_err(path: &Path) -> impl FnOnce(io::Error) -> LibraryError + '_ {

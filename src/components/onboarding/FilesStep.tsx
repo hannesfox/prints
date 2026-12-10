@@ -1,10 +1,12 @@
 import { Files } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import type { ImportPreview } from "@/api/types";
-import { useSettings, useUpdateSettings } from "@/hooks/useSettings";
+import { useStartImport } from "@/hooks/useImport";
+import { useSettings } from "@/hooks/useSettings";
+import { errorMessage } from "@/lib/errors";
+import { useImportStore } from "@/store/import";
 import { t } from "@/i18n/de";
+import { ImportPanel } from "./ImportPanel";
 import { WizardFrame } from "./WizardFrame";
 
 interface Props {
@@ -17,8 +19,9 @@ interface Props {
 
 export function FilesStep({ step, total, preview, onBack, onNext }: Props) {
   const { data: settings } = useSettings();
-  const update = useUpdateSettings();
-  const subfolders = settings?.importSubfoldersAsProjects ?? true;
+  const phase = useImportStore((s) => s.phase);
+  const start = useStartImport();
+  const needsImport = preview.fileCount > 0 && phase !== "finished";
 
   return (
     <WizardFrame
@@ -28,37 +31,29 @@ export function FilesStep({ step, total, preview, onBack, onNext }: Props) {
       total={total}
       footer={
         <>
-          <Button variant="ghost" onClick={onBack}>
+          <Button variant="ghost" onClick={onBack} disabled={phase === "running"}>
             {t.common.back}
           </Button>
-          <Button onClick={onNext}>{t.common.next}</Button>
+          {needsImport ? (
+            <Button
+              disabled={phase === "running"}
+              onClick={() =>
+                start.mutate({ subfoldersAsProjects: settings?.importSubfoldersAsProjects ?? true })
+              }
+            >
+              {phase === "running" ? t.importer.running : t.importer.start}
+            </Button>
+          ) : (
+            <Button onClick={onNext}>{t.common.next}</Button>
+          )}
         </>
       }
     >
-      <p className="truncate font-mono text-xs" data-selectable title={preview.libraryPath}>
-        {preview.libraryPath}
-      </p>
-      <p className="text-2xl font-semibold text-foreground">
-        {preview.fileCount > 0
-          ? t.onboarding.filesFound(preview.fileCount)
-          : t.onboarding.filesNone}
-      </p>
-      {preview.existingLibrary && <p>{t.onboarding.filesExisting(preview.projectCount)}</p>}
-      {preview.fileCount > 0 && (
-        <>
-          <p>{t.onboarding.filesExplain}</p>
-          <div className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2.5">
-            <Label htmlFor="subfolders" className="text-foreground">
-              {t.onboarding.subfoldersAsProjects}
-            </Label>
-            <Switch
-              id="subfolders"
-              checked={subfolders}
-              onCheckedChange={(v) => update.mutate({ importSubfoldersAsProjects: v })}
-            />
-          </div>
-          <p className="text-xs">{t.onboarding.importLater}</p>
-        </>
+      <ImportPanel preview={preview} />
+      {start.isError && (
+        <p role="alert" className="text-destructive">
+          {errorMessage(start.error)}
+        </p>
       )}
     </WizardFrame>
   );

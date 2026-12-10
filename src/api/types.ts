@@ -103,3 +103,28 @@ export interface VerifyReport {
   modifiedWorkingCopies: WorkingCopyIssue[];
   missingWorkingCopies: WorkingCopyIssue[];
 }
+
+// ── Import ────────────────────────────────────────────────────────────────
+
+export interface ImportOptions {
+  subfoldersAsProjects: boolean;
+}
+
+export interface ImportProgress {
+  done: number;
+  total: number;
+  current: string;
+}
+
+export interface ImportIssue {
+  path: string;
+  message: string;
+}
+
+export interface ImportReport {
+  imported: number;
+  updated: number;
+  skipped: number;
+  errors: ImportIssue[];
+  projectIds: string[];
+}

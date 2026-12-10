@@ -7,6 +7,7 @@ pub mod error;
 pub mod formats;
 pub mod library;
 pub mod state;
+pub mod tasks;
 pub mod vcs;
 
 use tauri::Manager;
@@ -44,6 +45,8 @@ pub fn run() {
             commands::update_settings,
             commands::set_library_path,
             commands::get_library_status,
+            commands::start_import,
+            commands::rescan_library,
             commands::list_versions,
             commands::restore_version,
             commands::export_version,

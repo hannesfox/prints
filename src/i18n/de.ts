@@ -31,10 +31,34 @@ export const de = {
     filesExplain:
       "Lose Dateien bekommen je einen Projektordner „Name_Datum“. Bestehende Unterordner können unverändert als Projekte übernommen werden.",
     subfoldersAsProjects: "Unterordner als Projekte übernehmen",
-    importLater: "Der Import wird in einer kommenden Version ergänzt.",
     doneTitle: "Alles bereit",
     doneText: "Deine Bibliothek ist eingerichtet.",
     finish: "Zur Bibliothek",
+  },
+  importer: {
+    start: "Import starten",
+    running: "Wird eingelesen …",
+    progress: (done: number, total: number) => `${done} von ${total} Dateien`,
+    doneTitle: "Import abgeschlossen",
+    summary: (imported: number, updated: number, skipped: number) =>
+      [
+        `${imported} neu`,
+        updated > 0 ? `${updated} aktualisiert` : null,
+        skipped > 0 ? `${skipped} unverändert` : null,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    errorsTitle: (n: number) =>
+      n === 1 ? "1 Datei konnte nicht übernommen werden:" : `${n} Dateien konnten nicht übernommen werden:`,
+    finishedToast: (imported: number, updated: number) =>
+      updated > 0
+        ? `Bibliothek eingelesen: ${imported} neu, ${updated} aktualisiert`
+        : `Bibliothek eingelesen: ${imported} neu`,
+    finishedWithErrors: (n: number) =>
+      `Einlesen abgeschlossen – ${n} ${n === 1 ? "Datei" : "Dateien"} mit Fehler`,
+    dialogTitle: "Neuen Bibliotheksordner einlesen",
+    later: "Später",
+    rescan: "Ordner neu einlesen",
   },
   sidebar: {
     library: "Bibliothek",
@@ -52,6 +76,8 @@ export const de = {
     emptyText: (folder: string) =>
       `Speichere eine Datei aus deinem Slicer in ${folder} – sie erscheint hier automatisch.`,
     openError: "Die Bibliothek konnte nicht geöffnet werden.",
+    projectCount: (n: number) => (n === 1 ? "1 Projekt" : `${n} Projekte`),
+    gridLater: "Die Rasteransicht mit Vorschaubildern folgt im nächsten Schritt.",
     chooseOther: "Anderen Ordner wählen…",
   },
   settings: {
