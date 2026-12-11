@@ -259,6 +259,30 @@ pub async fn report_thumbnail_failed(app: AppHandle, version_id: String) -> Resu
     Ok(())
 }
 
+/// 3MF-Geometrie einer Version, im Backend gelesen (Binärformat, siehe
+/// `formats::threemf_mesh::encode`). Viel schneller als im Browser.
+#[tauri::command]
+pub async fn read_model_mesh(
+    app: AppHandle,
+    version_id: String,
+) -> Result<tauri::ipc::Response, AppError> {
+    let bytes = blocking(&app, move |s| {
+        let path = s.library()?.version_blob_path(&version_id)?;
+        let started = std::time::Instant::now();
+        let meshes = crate::formats::threemf_mesh::extract(&path)
+            .map_err(|e| AppError::Internal(format!("3MF nicht lesbar: {e}")))?;
+        let out = crate::formats::threemf_mesh::encode(&meshes);
+        tracing::debug!(
+            ms = started.elapsed().as_millis() as u64,
+            bytes = out.len(),
+            "3MF-Geometrie gelesen"
+        );
+        Ok(out)
+    })
+    .await?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
 /// Fehlende Datei aus der Bibliothek entfernen (Verlauf bleibt erhalten).
 #[tauri::command]
 pub async fn forget_missing_file(app: AppHandle, file_id: String) -> Result<(), AppError> {

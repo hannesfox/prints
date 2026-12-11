@@ -4,6 +4,7 @@
 pub mod step;
 pub mod stl;
 pub mod threemf;
+pub mod threemf_mesh;
 
 use std::collections::BTreeMap;
 use std::path::Path;

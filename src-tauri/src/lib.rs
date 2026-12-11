@@ -62,6 +62,7 @@ pub fn run() {
             commands::get_project,
             commands::get_version_meta,
             commands::read_model_bytes,
+            commands::read_model_mesh,
             commands::forget_missing_file,
             commands::list_thumbnail_jobs,
             commands::save_rendered_thumbnail,

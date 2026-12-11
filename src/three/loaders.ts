@@ -2,11 +2,9 @@
 // three.js-Loadern, Z-up → Y-up, auf das Druckbett stellen. LRU-Cache (5).
 import { Box3, BufferGeometry, Group, type Material, Mesh, MeshStandardMaterial, type Object3D, Vector3 } from "three";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
-import { ThreeMFLoader } from "three/examples/jsm/loaders/3MFLoader.js";
-import { readModelBytes } from "@/api/commands";
+import { readModelBytes, readModelMesh } from "@/api/commands";
 import type { FileKind } from "@/api/types";
-import { meshesToGroup } from "./meshPayload";
-import { readPlateAssignment } from "./plates";
+import { decodeMeshBuffer, type MeshPayload, meshesToGroup } from "./meshPayload";
 import { convertStep } from "./stepClient";
 
 export interface LoadedModel {
@@ -62,6 +60,22 @@ export function normalize(obj: Object3D): LoadedModel {
   };
 }
 
+/** 3MF: Geometrie liest das Backend (schnell, kein Einfrieren der Oberfläche). */
+export function modelFromMeshes(meshes: MeshPayload[]): LoadedModel {
+  const model = normalize(meshesToGroup(meshes));
+  const plates = [...new Set(meshes.map((m) => m.plate).filter((p): p is number => p !== undefined))].sort(
+    (a, b) => a - b,
+  );
+  if (plates.length > 1) model.plates = plates;
+  return model;
+}
+
+/** Holt und parst eine Version (3MF über das Backend, STL/STEP aus den Rohdaten). */
+export async function fetchModel(versionId: string, kind: FileKind): Promise<LoadedModel> {
+  if (kind === "3mf") return modelFromMeshes(decodeMeshBuffer(await readModelMesh(versionId)));
+  return parseModel(await readModelBytes(versionId), kind);
+}
+
 /** Parst die Rohdaten einer Version. STEP wird im Worker umgewandelt (`bytes` danach unbrauchbar). */
 export async function parseModel(bytes: ArrayBuffer, kind: FileKind): Promise<LoadedModel> {
   if (kind === "stl") {
@@ -69,20 +83,6 @@ export async function parseModel(bytes: ArrayBuffer, kind: FileKind): Promise<Lo
     // Viele Exporter schreiben Null-Normalen → immer aus der Geometrie berechnen.
     geometry.computeVertexNormals();
     return normalize(new Mesh(geometry, defaultMaterial()));
-  }
-  if (kind === "3mf") {
-    const assignment = readPlateAssignment(bytes);
-    const group = new ThreeMFLoader().parse(bytes);
-    group.traverse((o) => {
-      if (o instanceof Mesh && !o.material) o.material = defaultMaterial();
-    });
-    const model = normalize(group);
-    if (assignment && assignment.length === group.children.length) {
-      group.children.forEach((c, i) => (c.userData.plate = assignment[i]));
-      const plates = [...new Set(assignment.filter((p): p is number => p !== null))].sort((a, b) => a - b);
-      if (plates.length > 1) model.plates = plates;
-    }
-    return model;
   }
   if (kind === "step") {
     return normalize(meshesToGroup(await convertStep(bytes)));
@@ -120,7 +120,7 @@ export function loadModel(versionId: string, kind: FileKind): Promise<LoadedMode
     cache.set(versionId, hit); // als zuletzt benutzt markieren
     return hit;
   }
-  const p = readModelBytes(versionId).then((bytes) => parseModel(bytes, kind));
+  const p = fetchModel(versionId, kind);
   p.catch(() => cache.delete(versionId));
   cache.set(versionId, p);
   while (cache.size > CACHE_SIZE) {

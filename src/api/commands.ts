@@ -91,6 +91,9 @@ export const getVersionMeta = (versionId: string) => invoke<VersionMeta>("get_ve
 /** Rohdaten einer Version (binär, kein JSON). */
 export const readModelBytes = (versionId: string) => invoke<ArrayBuffer>("read_model_bytes", { versionId });
 
+/** 3MF-Geometrie, im Backend gelesen (Binärformat, siehe `three/meshPayload.ts`). */
+export const readModelMesh = (versionId: string) => invoke<ArrayBuffer>("read_model_mesh", { versionId });
+
 // ── Projekte verwalten ────────────────────────────────────────────────────
 
 /** Ändert Anzeige- und Ordnername; liefert den neuen Ordnernamen. */
