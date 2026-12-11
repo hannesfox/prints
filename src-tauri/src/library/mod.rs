@@ -9,6 +9,7 @@ pub mod importer;
 pub mod naming;
 pub mod organizer;
 pub mod projects;
+pub mod rendered;
 
 #[cfg(windows)]
 mod hide_windows;
@@ -74,6 +75,8 @@ pub enum LibraryError {
     ProjectNotFound(String),
     #[error("„{0}“ ist noch vorhanden und kann nur entfernt werden, wenn die Datei fehlt.")]
     FileStillPresent(String),
+    #[error("Das Vorschaubild ist kein gültiges PNG.")]
+    InvalidThumbnail,
 }
 
 impl From<rusqlite::Error> for LibraryError {

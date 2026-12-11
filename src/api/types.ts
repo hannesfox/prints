@@ -204,6 +204,14 @@ export interface ThumbnailEvent {
   kind: FileKind;
 }
 
+/** Version, deren Vorschaubild das Frontend rendern soll. */
+export interface ThumbnailJob {
+  versionId: string;
+  projectId: string;
+  kind: FileKind;
+  size: number;
+}
+
 export interface FileInfo {
   id: string;
   /** Relativ zum Projektordner */

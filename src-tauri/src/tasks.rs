@@ -60,6 +60,16 @@ pub fn emit_library_changed(app: &AppHandle, project_ids: Vec<String>) {
     emit_changed(app, project_ids);
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ThumbnailReady<'a> {
+    version_id: &'a str,
+}
+
+pub fn emit_thumbnail_ready(app: &AppHandle, version_id: &str) {
+    let _ = app.emit(EVT_THUMBNAIL_READY, ThumbnailReady { version_id });
+}
+
 fn emit_changed(app: &AppHandle, project_ids: Vec<String>) {
     let _ = app.emit(EVT_LIBRARY_CHANGED, LibraryChanged { project_ids });
 }
@@ -287,6 +297,9 @@ pub fn on_library_opened(app: &AppHandle) {
     let dir = lib.layout().thumbnails_dir();
     if let Err(e) = app.asset_protocol_scope().allow_directory(&dir, false) {
         tracing::warn!(error = %e, "Vorschaubild-Ordner nicht freigegeben");
+    }
+    if let Err(e) = lib.reset_thumbnail_failures() {
+        tracing::warn!(error = %e, "Fehlversuche beim Rendern nicht zurückgesetzt");
     }
     kick_analysis(app);
 }

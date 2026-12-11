@@ -5,6 +5,8 @@ import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { ThreeMFLoader } from "three/examples/jsm/loaders/3MFLoader.js";
 import { readModelBytes } from "@/api/commands";
 import type { FileKind } from "@/api/types";
+import { meshesToGroup } from "./meshPayload";
+import { convertStep } from "./stepClient";
 
 export interface LoadedModel {
   /** Normalisiert: Y-up, mittig, steht auf y = 0 (Einheit mm) */
@@ -57,10 +59,12 @@ export function normalize(obj: Object3D): LoadedModel {
   };
 }
 
-export function parseModel(bytes: ArrayBuffer, kind: FileKind): LoadedModel {
+/** Parst die Rohdaten einer Version. STEP wird im Worker umgewandelt (`bytes` danach unbrauchbar). */
+export async function parseModel(bytes: ArrayBuffer, kind: FileKind): Promise<LoadedModel> {
   if (kind === "stl") {
     const geometry = new STLLoader().parse(bytes);
-    if (!geometry.getAttribute("normal")) geometry.computeVertexNormals();
+    // Viele Exporter schreiben Null-Normalen → immer aus der Geometrie berechnen.
+    geometry.computeVertexNormals();
     return normalize(new Mesh(geometry, defaultMaterial()));
   }
   if (kind === "3mf") {
@@ -70,7 +74,9 @@ export function parseModel(bytes: ArrayBuffer, kind: FileKind): LoadedModel {
     });
     return normalize(group);
   }
-  // STEP folgt mit M9 (occt-import-js im Worker).
+  if (kind === "step") {
+    return normalize(meshesToGroup(await convertStep(bytes)));
+  }
   throw new UnsupportedPreviewError(kind);
 }
 

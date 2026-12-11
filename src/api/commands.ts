@@ -17,6 +17,7 @@ import type {
   Settings,
   SettingsPatch,
   StorageStats,
+  ThumbnailJob,
   VerifyReport,
   VersionInfo,
 } from "./types";
@@ -87,6 +88,16 @@ export const getVersionMeta = (versionId: string) => invoke<VersionMeta>("get_ve
 
 /** Rohdaten einer Version (binär, kein JSON). */
 export const readModelBytes = (versionId: string) => invoke<ArrayBuffer>("read_model_bytes", { versionId });
+
+// ── Gerenderte Vorschaubilder ─────────────────────────────────────────────
+
+export const listThumbnailJobs = (limit = 50) => invoke<ThumbnailJob[]>("list_thumbnail_jobs", { limit });
+
+/** PNG als Binär-Body (kein JSON-Array), Versions-ID im Header. */
+export const saveRenderedThumbnail = (versionId: string, png: Uint8Array) =>
+  invoke<void>("save_rendered_thumbnail", png, { headers: { "x-version-id": versionId } });
+
+export const reportThumbnailFailed = (versionId: string) => invoke<void>("report_thumbnail_failed", { versionId });
 
 export const forgetMissingFile = (fileId: string) => invoke<void>("forget_missing_file", { fileId });
 

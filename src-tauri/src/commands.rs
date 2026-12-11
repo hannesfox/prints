@@ -10,6 +10,7 @@ use crate::error::AppError;
 use crate::library::detail::ProjectDetail;
 use crate::library::importer::ImportOptions;
 use crate::library::projects::{Page, ProjectQuery, ProjectSummary};
+use crate::library::rendered::ThumbnailJob;
 use crate::slicer::{RealFs, SlicerInfo};
 use crate::state::{AppState, ImportPreview, LibraryStatus};
 use crate::tasks;
@@ -205,6 +206,56 @@ pub async fn read_model_bytes(
     })
     .await?;
     Ok(tauri::ipc::Response::new(bytes))
+}
+
+/// Versionen, deren Vorschaubild das Frontend rendern soll.
+#[tauri::command]
+pub async fn list_thumbnail_jobs(
+    app: AppHandle,
+    limit: Option<u32>,
+) -> Result<Vec<ThumbnailJob>, AppError> {
+    let limit = limit.unwrap_or(50).clamp(1, 500) as usize;
+    blocking(&app, move |s| Ok(s.library()?.thumbnail_jobs(limit)?)).await
+}
+
+/// Gerendertes PNG speichern. Binärer Request-Body (kein JSON-Array),
+/// die Versions-ID steht im Header `x-version-id`.
+#[tauri::command]
+pub async fn save_rendered_thumbnail(
+    app: AppHandle,
+    request: tauri::ipc::Request<'_>,
+) -> Result<(), AppError> {
+    let tauri::ipc::InvokeBody::Raw(png) = request.body() else {
+        return Err(AppError::Internal("Binärdaten erwartet".into()));
+    };
+    let png = png.clone();
+    let version_id = request
+        .headers()
+        .get("x-version-id")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string)
+        .ok_or_else(|| AppError::Internal("Header x-version-id fehlt".into()))?;
+    let vid = version_id.clone();
+    let projects = blocking(&app, move |s| {
+        Ok(s.library()?.save_rendered_thumbnail(&vid, &png)?)
+    })
+    .await?;
+    if !projects.is_empty() {
+        tasks::emit_thumbnail_ready(&app, &version_id);
+        tasks::emit_library_changed(&app, projects);
+    }
+    Ok(())
+}
+
+/// Rendern ist im Frontend fehlgeschlagen → nicht endlos wiederholen.
+#[tauri::command]
+pub async fn report_thumbnail_failed(app: AppHandle, version_id: String) -> Result<(), AppError> {
+    let projects = blocking(&app, move |s| {
+        Ok(s.library()?.mark_thumbnail_failed(&version_id)?)
+    })
+    .await?;
+    tasks::emit_library_changed(&app, projects);
+    Ok(())
 }
 
 /// Fehlende Datei aus der Bibliothek entfernen (Verlauf bleibt erhalten).

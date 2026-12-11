@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { FileBox, Loader2, TriangleAlert } from "lucide-react";
+import { Loader2, TriangleAlert } from "lucide-react";
 import type { FileKind } from "@/api/types";
 import { useModel } from "@/hooks/useDetail";
 import { useResolvedTheme } from "@/hooks/useTheme";
@@ -33,13 +33,12 @@ export function ModelViewer({ versionId, kind, link, toolbar = true }: Props) {
   const [wireframe, setWireframe] = useState(false);
   const dark = useResolvedTheme() === "dark";
 
-  if (kind === "step") return <Notice icon={<FileBox className="size-10" strokeWidth={1.25} />} text={t.viewer.stepLater} />;
   if (error) return <Notice icon={<TriangleAlert className="size-8 text-destructive" />} text={t.viewer.error} />;
   if (isLoading || !model) {
     return (
       <div role="status" className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
         <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
-        {t.viewer.loading}
+        {kind === "step" ? t.viewer.convertingStep : t.viewer.loading}
       </div>
     );
   }

@@ -63,6 +63,7 @@ impl AppError {
             Self::Library(LibraryError::ProjectNotFound(_)) => "project_not_found",
             Self::Library(LibraryError::ExportInsideLibrary) => "export_inside_library",
             Self::Library(LibraryError::FileStillPresent(_)) => "file_still_present",
+            Self::Library(LibraryError::InvalidThumbnail) => "invalid_thumbnail",
             Self::Config(_) => "settings",
             Self::Internal(_) => "internal",
         }

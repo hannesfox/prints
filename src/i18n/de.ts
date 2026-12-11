@@ -192,7 +192,7 @@ export const de = {
   viewer: {
     loading: "Modell wird geladen…",
     error: "Das Modell konnte nicht angezeigt werden.",
-    stepLater: "Die 3D-Vorschau für STEP-Dateien folgt in einer späteren Version.",
+    convertingStep: "STEP-Datei wird umgewandelt…",
     viewFront: "Vorne",
     viewTop: "Oben",
     viewIso: "Iso",

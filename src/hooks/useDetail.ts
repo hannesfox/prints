@@ -32,7 +32,7 @@ export const useModel = (versionId: string | null, kind: FileKind | null, enable
   useQuery({
     queryKey: ["model", versionId],
     queryFn: () => loadModel(versionId as string, kind as FileKind),
-    enabled: enabled && !!versionId && !!kind && kind !== "step",
+    enabled: enabled && !!versionId && !!kind,
     staleTime: Infinity,
     gcTime: 30_000,
     retry: false,

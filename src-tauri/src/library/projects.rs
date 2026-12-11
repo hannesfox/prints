@@ -118,7 +118,7 @@ impl LibraryService {
 
         let sql = format!(
             "SELECT q.*, t.path,
-               COALESCE((SELECT v.analyzed = 0 FROM versions v WHERE v.id = q.cover), 0),
+               COALESCE((SELECT v.analyzed = 0 OR (t.path IS NULL AND v.thumbnail_failed = 0) FROM versions v WHERE v.id = q.cover), 0),
                (SELECT f.kind FROM versions v JOIN files f ON f.id = v.file_id WHERE v.id = q.cover),
                (SELECT v.size FROM versions v WHERE v.id = q.cover) FROM (
                SELECT p.id, p.name, p.folder_name, p.created_at, p.updated_at, p.favorite,
@@ -277,7 +277,22 @@ mod tests {
         let all = lib.list_projects(&ProjectQuery::default()).unwrap();
         let thumb = all.items[0].thumbnail_path.as_ref().expect("Vorschaubild");
         assert!(std::path::Path::new(thumb).is_file());
-        assert!(all.items.iter().all(|p| !p.thumbnail_pending));
+        // 3MF hat ein eingebettetes Bild; STL wartet auf das Rendern im Frontend …
+        let pending = |all: &Page<ProjectSummary>| {
+            all.items
+                .iter()
+                .filter(|p| p.thumbnail_pending)
+                .map(|p| p.cover_kind.clone().unwrap_or_default())
+                .collect::<Vec<_>>()
+        };
+        assert!(pending(&all).iter().all(|k| k == "stl"));
+        assert!(!pending(&all).is_empty());
+        // … bis es gespeichert oder als fehlgeschlagen gemeldet ist.
+        for job in lib.thumbnail_jobs(10).unwrap() {
+            lib.mark_thumbnail_failed(&job.version_id).unwrap();
+        }
+        let all = lib.list_projects(&ProjectQuery::default()).unwrap();
+        assert!(pending(&all).is_empty());
     }
 }
 
