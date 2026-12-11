@@ -269,8 +269,14 @@ pub async fn read_model_mesh(
     let bytes = blocking(&app, move |s| {
         let path = s.library()?.version_blob_path(&version_id)?;
         let started = std::time::Instant::now();
-        let meshes = crate::formats::threemf_mesh::extract(&path)
+        let mut meshes = crate::formats::threemf_mesh::extract(&path)
             .map_err(|e| AppError::Internal(format!("3MF nicht lesbar: {e}")))?;
+        for m in &mut meshes {
+            crate::formats::threemf_mesh::crease_normals(
+                m,
+                crate::formats::threemf_mesh::CREASE_DEG,
+            );
+        }
         let out = crate::formats::threemf_mesh::encode(&meshes);
         tracing::debug!(
             ms = started.elapsed().as_millis() as u64,

@@ -27,8 +27,102 @@ pub struct MeshOut {
     pub positions: Vec<f32>,
     /// drei Indizes je Dreieck
     pub indices: Vec<u32>,
+    /// Normalen je Punkt (leer = nicht berechnet, siehe [`crease_normals`])
+    pub normals: Vec<f32>,
     pub color: Option<[f32; 3]>,
     pub plate: Option<u32>,
+}
+
+/// Ab diesem Winkel zwischen zwei Dreiecken gilt eine Kante als scharf.
+pub const CREASE_DEG: f32 = 40.0;
+
+/// Berechnet Normalen je Punkt, glättet aber nicht über scharfe Kanten:
+/// Ein Punkt, an dem Dreiecke mit stark abweichender Richtung hängen, wird
+/// aufgeteilt (wie `toCreasedNormals` in three.js, aber indiziert und ohne
+/// Verdreifachung der Punkte). Ohne das bekommen flache Flächen von
+/// Druckteilen Fächer-Schatten und Kanten wirken verwaschen.
+pub fn crease_normals(mesh: &mut MeshOut, crease_deg: f32) {
+    let cos_limit = crease_deg.to_radians().cos();
+    let pos = &mesh.positions;
+    let idx = &mesh.indices;
+    let vcount = pos.len() / 3;
+    let fcount = idx.len() / 3;
+    let p = |i: u32| {
+        let i = i as usize * 3;
+        [pos[i], pos[i + 1], pos[i + 2]]
+    };
+    // Flächennormalen (Länge = doppelte Fläche, zum Gewichten)
+    let mut face_n = Vec::with_capacity(fcount);
+    for t in idx.as_chunks::<3>().0 {
+        let (a, b, c) = (p(t[0]), p(t[1]), p(t[2]));
+        let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        face_n.push([
+            u[1] * v[2] - u[2] * v[1],
+            u[2] * v[0] - u[0] * v[2],
+            u[0] * v[1] - u[1] * v[0],
+        ]);
+    }
+    let unit = |n: [f32; 3]| {
+        let l = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+        if l > 0. {
+            [n[0] / l, n[1] / l, n[2] / l]
+        } else {
+            [0., 0., 0.]
+        }
+    };
+    // Ecken je Punkt (CSR)
+    let mut start = vec![0u32; vcount + 1];
+    for &v in idx {
+        start[v as usize + 1] += 1;
+    }
+    for i in 0..vcount {
+        start[i + 1] += start[i];
+    }
+    let mut fill = start.clone();
+    let mut corners = vec![0u32; idx.len()];
+    for (c, &v) in idx.iter().enumerate() {
+        corners[fill[v as usize] as usize] = c as u32;
+        fill[v as usize] += 1;
+    }
+
+    let mut new_pos = Vec::with_capacity(pos.len() + pos.len() / 4);
+    let mut new_nrm = Vec::with_capacity(pos.len() + pos.len() / 4);
+    let mut new_idx = vec![0u32; idx.len()];
+    let mut clusters: Vec<([f32; 3], u32)> = Vec::new();
+    for v in 0..vcount {
+        clusters.clear();
+        let base = (new_pos.len() / 3) as u32;
+        for &corner in &corners[start[v] as usize..start[v + 1] as usize] {
+            let fnorm = face_n[corner as usize / 3];
+            let fu = unit(fnorm);
+            let hit = clusters.iter().position(|(acc, _)| {
+                let a = unit(*acc);
+                a[0] * fu[0] + a[1] * fu[1] + a[2] * fu[2] >= cos_limit || fu == [0., 0., 0.]
+            });
+            let k = match hit {
+                Some(k) => k,
+                None => {
+                    clusters.push(([0.; 3], base + clusters.len() as u32));
+                    clusters.len() - 1
+                }
+            };
+            let acc = &mut clusters[k].0;
+            for i in 0..3 {
+                acc[i] += fnorm[i];
+            }
+            new_idx[corner as usize] = clusters[k].1;
+        }
+        let at = v * 3;
+        for (acc, _) in &clusters {
+            new_pos.extend_from_slice(&pos[at..at + 3]);
+            let n = unit(*acc);
+            new_nrm.extend_from_slice(&if n == [0., 0., 0.] { [0., 0., 1.] } else { n });
+        }
+    }
+    mesh.positions = new_pos;
+    mesh.normals = new_nrm;
+    mesh.indices = new_idx;
 }
 
 /// Affine 3MF-Transformation (Zeilenvektor · M), 12 Werte wie im XML.
@@ -525,26 +619,34 @@ fn extract_from<R: Read + Seek>(mut zip: ZipArchive<R>) -> io::Result<Vec<MeshOu
 }
 
 /// Binärformat (Little Endian, alles 4-Byte-ausgerichtet):
-/// `"PVM1"`, u32 Anzahl; je Netz: u32 Punkte, u32 Indizes, i32 Platte (−1),
-/// u32 hat Farbe, f32 r, g, b, dann f32 Positionen (3 je Punkt), u32 Indizes.
+/// `"PVM2"`, u32 Anzahl; je Netz: u32 Punkte, u32 Indizes, i32 Platte (−1),
+/// u32 Flags (Bit 0 Farbe, Bit 1 Normalen), f32 r, g, b, dann f32 Positionen
+/// (3 je Punkt), ggf. f32 Normalen (3 je Punkt), u32 Indizes.
 pub fn encode(meshes: &[MeshOut]) -> Vec<u8> {
     let size: usize = 8 + meshes
         .iter()
-        .map(|m| 28 + m.positions.len() * 4 + m.indices.len() * 4)
+        .map(|m| 28 + (m.positions.len() + m.normals.len() + m.indices.len()) * 4)
         .sum::<usize>();
     let mut out = Vec::with_capacity(size);
-    out.extend_from_slice(b"PVM1");
+    out.extend_from_slice(b"PVM2");
     out.extend_from_slice(&(meshes.len() as u32).to_le_bytes());
     for m in meshes {
         out.extend_from_slice(&((m.positions.len() / 3) as u32).to_le_bytes());
         out.extend_from_slice(&(m.indices.len() as u32).to_le_bytes());
         out.extend_from_slice(&m.plate.map_or(-1i32, |p| p as i32).to_le_bytes());
-        out.extend_from_slice(&u32::from(m.color.is_some()).to_le_bytes());
+        let has_normals = !m.normals.is_empty() && m.normals.len() == m.positions.len();
+        let flags = u32::from(m.color.is_some()) | (u32::from(has_normals) << 1);
+        out.extend_from_slice(&flags.to_le_bytes());
         for c in m.color.unwrap_or([0.; 3]) {
             out.extend_from_slice(&c.to_le_bytes());
         }
         for p in &m.positions {
             out.extend_from_slice(&p.to_le_bytes());
+        }
+        if has_normals {
+            for n in &m.normals {
+                out.extend_from_slice(&n.to_le_bytes());
+            }
         }
         for i in &m.indices {
             out.extend_from_slice(&i.to_le_bytes());
@@ -673,17 +775,61 @@ mod tests {
         assert_eq!(scale.then(&shift).apply([1., 1., 1.]), [3., 4., 5.]);
     }
 
+    /// Würfel mit geteilten Eckpunkten (8 Punkte, 12 Dreiecke).
+    fn cube() -> MeshOut {
+        let positions = (0..8)
+            .flat_map(|i| [(i & 1) as f32, ((i >> 1) & 1) as f32, ((i >> 2) & 1) as f32])
+            .collect();
+        let indices = vec![
+            0, 2, 1, 1, 2, 3, // z = 0
+            4, 5, 6, 5, 7, 6, // z = 1
+            0, 1, 4, 1, 5, 4, // y = 0
+            2, 6, 3, 3, 6, 7, // y = 1
+            0, 4, 2, 2, 4, 6, // x = 0
+            1, 3, 5, 3, 7, 5, // x = 1
+        ];
+        MeshOut {
+            positions,
+            indices,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn crease_splits_sharp_corners_and_keeps_smooth_ones() {
+        let mut m = cube();
+        crease_normals(&mut m, CREASE_DEG);
+        // jede Ecke gehört zu 3 Seiten → 24 Punkte, Normalen achsparallel
+        assert_eq!(m.positions.len() / 3, 24);
+        assert_eq!(m.normals.len(), m.positions.len());
+        assert_eq!(m.indices.len(), 36);
+        for n in m.normals.as_chunks::<3>().0 {
+            let ones = n.iter().filter(|c| (c.abs() - 1.).abs() < 1e-6).count();
+            assert_eq!(ones, 1, "{n:?}");
+        }
+        // Normale des Dreiecks zeigt wie die Punktnormale nach außen
+        let t = &m.indices[6..9];
+        assert!((m.normals[t[0] as usize * 3 + 2] - 1.).abs() < 1e-6);
+
+        // Grenzwinkel über 90° → nichts wird geteilt, Normalen gemittelt
+        let mut flat = cube();
+        crease_normals(&mut flat, 120.);
+        assert_eq!(flat.positions.len() / 3, 8);
+    }
+
     #[test]
     fn encoding_layout() {
         let m = MeshOut {
             positions: vec![1., 2., 3.],
             indices: vec![0, 0, 0],
+            normals: vec![0., 0., 1.],
             color: Some([1., 0., 0.]),
             plate: Some(2),
         };
         let b = encode(&[m]);
-        assert_eq!(&b[..4], b"PVM1");
-        assert_eq!(b.len(), 8 + 28 + 12 + 12);
+        assert_eq!(&b[..4], b"PVM2");
+        assert_eq!(b.len(), 8 + 28 + 12 + 12 + 12);
+        assert_eq!(u32::from_le_bytes(b[20..24].try_into().unwrap()), 0b11);
         assert_eq!(i32::from_le_bytes(b[16..20].try_into().unwrap()), 2);
         assert_eq!(b.len() % 4, 0);
     }
@@ -699,7 +845,10 @@ fn threemf_bench() {
     };
     for p in paths.split(':') {
         let t = std::time::Instant::now();
-        let meshes = extract(Path::new(p)).unwrap();
+        let mut meshes = extract(Path::new(p)).unwrap();
+        meshes
+            .iter_mut()
+            .for_each(|m| crease_normals(m, CREASE_DEG));
         let tris: usize = meshes.iter().map(|m| m.indices.len() / 3).sum();
         let bytes = encode(&meshes).len();
         println!(

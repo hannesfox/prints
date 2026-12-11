@@ -13,14 +13,15 @@ export interface MeshPayload {
 
 /**
  * Binärformat von `read_model_mesh` (Rust `formats::threemf_mesh::encode`):
- * "PVM1", u32 Anzahl; je Netz u32 Punkte, u32 Indizes, i32 Platte, u32 hat Farbe,
- * f32 r, g, b, dann Positionen (f32) und Indizes (u32). Alles Little Endian,
+ * "PVM2", u32 Anzahl; je Netz u32 Punkte, u32 Indizes, i32 Platte, u32 Flags
+ * (Bit 0 Farbe, Bit 1 Normalen), f32 r, g, b, dann Positionen (f32),
+ * ggf. Normalen (f32) und Indizes (u32). Alles Little Endian,
  * 4-Byte-ausgerichtet → Arrays sind Sichten ohne Kopie.
  */
 export function decodeMeshBuffer(buf: ArrayBuffer): MeshPayload[] {
   const view = new DataView(buf);
   const magic = String.fromCharCode(view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3));
-  if (magic !== "PVM1") throw new Error("Unbekanntes Geometrieformat");
+  if (magic !== "PVM2") throw new Error("Unbekanntes Geometrieformat");
   const count = view.getUint32(4, true);
   const out: MeshPayload[] = [];
   let o = 8;
@@ -28,7 +29,8 @@ export function decodeMeshBuffer(buf: ArrayBuffer): MeshPayload[] {
     const vertices = view.getUint32(o, true);
     const indices = view.getUint32(o + 4, true);
     const plate = view.getInt32(o + 8, true);
-    const hasColor = view.getUint32(o + 12, true) !== 0;
+    const flags = view.getUint32(o + 12, true);
+    const hasColor = (flags & 1) !== 0;
     const color: [number, number, number] = [
       view.getFloat32(o + 16, true),
       view.getFloat32(o + 20, true),
@@ -37,9 +39,14 @@ export function decodeMeshBuffer(buf: ArrayBuffer): MeshPayload[] {
     o += 28;
     const position = new Float32Array(buf, o, vertices * 3);
     o += vertices * 12;
+    let normal: Float32Array | undefined;
+    if (flags & 2) {
+      normal = new Float32Array(buf, o, vertices * 3);
+      o += vertices * 12;
+    }
     const index = new Uint32Array(buf, o, indices);
     o += indices * 4;
-    out.push({ position, index, color: hasColor ? color : undefined, plate: plate >= 0 ? plate : undefined });
+    out.push({ position, normal, index, color: hasColor ? color : undefined, plate: plate >= 0 ? plate : undefined });
   }
   return out;
 }
