@@ -259,6 +259,12 @@ impl Processor {
         let lib = &self.lib;
         let mut out = Vec::new();
 
+        if t.top
+            .as_ref()
+            .is_some_and(|top| known.ignored.contains(&top.to_lowercase()))
+        {
+            return Ok(out);
+        }
         let project = match &t.top {
             None => None,
             Some(top) => match known.projects.get(&top.to_lowercase()) {

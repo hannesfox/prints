@@ -1,0 +1,20 @@
+# Changelog
+
+Alle nennenswerten Änderungen an PrintVault. Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/).
+
+## [Unveröffentlicht]
+
+### Hinzugefügt
+- Bibliotheksordner mit Ersteinrichtung, Import bestehender Dateien (lose Dateien und Unterordner) und Fortschrittsanzeige.
+- Git-artiger Versionsverlauf: inhaltsadressierter Speicher, nicht-destruktives Wiederherstellen, Labels, Export, Aufbewahrungsregel, Aufräumen und Integritätsprüfung.
+- Dateiüberwachung: neue Dateien werden einsortiert, erneutes Speichern ergibt neue Versionen, umbenannte und fehlende Dateien werden erkannt.
+- Bibliotheksraster mit Monatsgruppen, Zoom, eingebetteten 3MF-Vorschaubildern und Live-3D beim Darüberfahren.
+- Detailansicht mit 3D-Viewer, Dateiliste, Verlauf, Versionsvergleich, Druckinfos, Tags und Notizen.
+- Slicer-Integration für Bambu Studio, OrcaSlicer und PrusaSlicer (Windows, macOS, Linux) sowie eigene Slicer; „Im Finder/Explorer zeigen“.
+- Suche (Volltext mit Präfixsuche, Suchsyntax wie `tag:` und `typ:`), Filter, Sortierung, Favoriten.
+- STEP-Vorschau (OpenCascade als WebAssembly im Hintergrund) und automatisch gerenderte Vorschaubilder für STL und STEP.
+- Kontextmenü im Raster: Öffnen, Schnellvorschau, im Slicer öffnen, im Dateimanager zeigen, Favorit, Umbenennen, Tags, Löschen.
+- Projekte umbenennen (Ordner wird mit umbenannt) und löschen (Papierkorb oder nur aus der Bibliothek entfernen; ignorierte Ordner können wieder aufgenommen werden).
+- Tastaturbedienung im Raster (Pfeiltasten, Enter, Leertaste für die Schnellvorschau, ⌘/Strg+O, Entf).
+- Einstellungen für Speicher und Verlauf (Statistik, maximale Versionen pro Datei, Aufräumen, Bibliothek prüfen mit Übernahme geänderter Arbeitskopien), regelmäßiges Neueinlesen und „Logs öffnen“.
+- App-Icon.

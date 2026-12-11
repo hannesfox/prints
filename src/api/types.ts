@@ -204,6 +204,14 @@ export interface ThumbnailEvent {
   kind: FileKind;
 }
 
+/** Projekt löschen: Ordner bleibt (wird ignoriert) oder in den Papierkorb. */
+export type DeleteMode = "library_only" | "move_to_trash";
+
+export interface IgnoredFolder {
+  folderName: string;
+  ignoredAt: string;
+}
+
 /** Version, deren Vorschaubild das Frontend rendern soll. */
 export interface ThumbnailJob {
   versionId: string;

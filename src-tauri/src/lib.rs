@@ -88,6 +88,12 @@ pub fn run() {
             commands::history_storage_stats,
             commands::run_gc,
             commands::verify_library,
+            commands::rename_project,
+            commands::delete_project,
+            commands::list_ignored_folders,
+            commands::unignore_folder,
+            commands::adopt_working_copy,
+            commands::open_logs,
         ])
         .run(tauri::generate_context!())
         // Ohne laufende Tauri-Runtime kann die App nicht sinnvoll weiterarbeiten.

@@ -17,6 +17,8 @@ import type {
   Settings,
   SettingsPatch,
   StorageStats,
+  DeleteMode,
+  IgnoredFolder,
   ThumbnailJob,
   VerifyReport,
   VersionInfo,
@@ -88,6 +90,21 @@ export const getVersionMeta = (versionId: string) => invoke<VersionMeta>("get_ve
 
 /** Rohdaten einer Version (binär, kein JSON). */
 export const readModelBytes = (versionId: string) => invoke<ArrayBuffer>("read_model_bytes", { versionId });
+
+// ── Projekte verwalten ────────────────────────────────────────────────────
+
+/** Ändert Anzeige- und Ordnername; liefert den neuen Ordnernamen. */
+export const renameProject = (id: string, name: string) => invoke<string>("rename_project", { id, name });
+
+export const deleteProject = (id: string, mode: DeleteMode) => invoke<void>("delete_project", { id, mode });
+
+export const listIgnoredFolders = () => invoke<IgnoredFolder[]>("list_ignored_folders");
+
+export const unignoreFolder = (folder: string) => invoke<void>("unignore_folder", { folder });
+
+export const adoptWorkingCopy = (fileId: string) => invoke<void>("adopt_working_copy", { fileId });
+
+export const openLogs = () => invoke<void>("open_logs");
 
 // ── Gerenderte Vorschaubilder ─────────────────────────────────────────────
 

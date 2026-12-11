@@ -64,6 +64,8 @@ impl AppError {
             Self::Library(LibraryError::ExportInsideLibrary) => "export_inside_library",
             Self::Library(LibraryError::FileStillPresent(_)) => "file_still_present",
             Self::Library(LibraryError::InvalidThumbnail) => "invalid_thumbnail",
+            Self::Library(LibraryError::InvalidName) => "invalid_name",
+            Self::Library(LibraryError::Trash(_)) => "trash_failed",
             Self::Config(_) => "settings",
             Self::Internal(_) => "internal",
         }

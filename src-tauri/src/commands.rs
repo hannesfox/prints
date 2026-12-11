@@ -9,6 +9,7 @@ use crate::config::{self, Settings, SettingsPatch};
 use crate::error::AppError;
 use crate::library::detail::ProjectDetail;
 use crate::library::importer::ImportOptions;
+use crate::library::manage::{DeleteMode, IgnoredFolder};
 use crate::library::projects::{Page, ProjectQuery, ProjectSummary};
 use crate::library::rendered::ThumbnailJob;
 use crate::slicer::{RealFs, SlicerInfo};
@@ -416,4 +417,65 @@ pub async fn set_tags(
     let stored = blocking(&app, move |s| Ok(s.library()?.set_tags(&id, &tags)?)).await?;
     tasks::emit_library_changed(&app, vec![pid]);
     Ok(stored)
+}
+
+// ── Projekte verwalten ──────────────────────────────────────────────────
+
+/// Ändert Anzeigename und Ordnername (Datumsteil bleibt). Liefert den neuen Ordnernamen.
+#[tauri::command]
+pub async fn rename_project(app: AppHandle, id: String, name: String) -> Result<String, AppError> {
+    let pid = id.clone();
+    let folder = blocking(&app, move |s| {
+        Ok(s.library()?.rename_project(&id, &name)?)
+    })
+    .await?;
+    tasks::emit_library_changed(&app, vec![pid]);
+    Ok(folder)
+}
+
+/// `mode`: `library_only` (Ordner bleibt, wird ignoriert) oder `move_to_trash`.
+#[tauri::command]
+pub async fn delete_project(app: AppHandle, id: String, mode: DeleteMode) -> Result<(), AppError> {
+    let pid = id.clone();
+    blocking(&app, move |s| Ok(s.library()?.delete_project(&id, mode)?)).await?;
+    tasks::emit_library_changed(&app, vec![pid]);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn list_ignored_folders(app: AppHandle) -> Result<Vec<IgnoredFolder>, AppError> {
+    blocking(&app, |s| Ok(s.library()?.list_ignored_folders()?)).await
+}
+
+/// Ordner wieder aufnehmen und gleich einlesen.
+#[tauri::command]
+pub async fn unignore_folder(app: AppHandle, folder: String) -> Result<(), AppError> {
+    blocking(&app, move |s| Ok(s.library()?.unignore_folder(&folder)?)).await?;
+    tasks::quiet_rescan(&app);
+    Ok(())
+}
+
+/// „Bibliothek prüfen“: abweichende Arbeitskopie als neue Version übernehmen.
+#[tauri::command]
+pub async fn adopt_working_copy(app: AppHandle, file_id: String) -> Result<(), AppError> {
+    let pid = blocking(&app, move |s| {
+        let lib = s.library()?;
+        let outcome = lib.adopt_working_copy(&file_id)?;
+        Ok(lib.project_of_file(&outcome.version().file_id)?)
+    })
+    .await?;
+    tasks::emit_library_changed(&app, vec![pid]);
+    tasks::kick_analysis(&app);
+    Ok(())
+}
+
+/// Log-Ordner im Dateimanager öffnen.
+#[tauri::command]
+pub async fn open_logs(app: AppHandle) -> Result<(), AppError> {
+    use tauri_plugin_opener::OpenerExt;
+    let dir = app.path().app_log_dir()?;
+    std::fs::create_dir_all(&dir).map_err(|e| AppError::Internal(e.to_string()))?;
+    app.opener()
+        .open_path(dir.to_string_lossy(), None::<&str>)
+        .map_err(|e| AppError::Reveal(e.to_string()))
 }

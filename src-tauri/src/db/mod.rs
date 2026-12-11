@@ -13,6 +13,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0002_file_fingerprint.sql"),
     include_str!("migrations/0003_version_analysis.sql"),
     include_str!("migrations/0004_thumbnail_render.sql"),
+    include_str!("migrations/0005_ignored_folders.sql"),
 ];
 
 /// Schema-Version nach Anwendung aller Migrationen.

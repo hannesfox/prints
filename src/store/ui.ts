@@ -20,6 +20,9 @@ interface UiState {
   /** Projekt mit Hover-Live-3D (höchstens eins) */
   hoverId: string | null;
   setHoverId: (id: string | null) => void;
+  /** Per Tastatur/Klick ausgewählte Kachel */
+  selectedId: string | null;
+  setSelectedId: (id: string | null) => void;
   toggleSidebar: () => void;
   setSettingsOpen: (open: boolean) => void;
   setFilter: (filter: LibraryFilter) => void;
@@ -39,6 +42,8 @@ export const useUiStore = create<UiState>()(
       groupBy: "created",
       hoverId: null,
       setHoverId: (hoverId) => set({ hoverId }),
+      selectedId: null,
+      setSelectedId: (selectedId) => set({ selectedId }),
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
       setFilter: (filter) => set({ filter }),

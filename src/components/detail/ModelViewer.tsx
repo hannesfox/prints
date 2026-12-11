@@ -1,10 +1,11 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { Loader2, TriangleAlert } from "lucide-react";
 import type { FileKind } from "@/api/types";
 import { useModel } from "@/hooks/useDetail";
 import { useResolvedTheme } from "@/hooks/useTheme";
 import type { CameraLink } from "@/three/cameraLink";
-import { LARGE_TRIANGLES } from "@/three/loaders";
+import { LARGE_TRIANGLES, plateModel } from "@/three/loaders";
+import { PlateTabs } from "./PlateTabs";
 import { ModelScene } from "@/three/ModelScene";
 import type { ViewPreset } from "@/store/detail";
 import { t } from "@/i18n/de";
@@ -32,9 +33,19 @@ export function ModelViewer({ versionId, kind, link, toolbar = true }: Props) {
   const [nonce, setNonce] = useState(0);
   const [wireframe, setWireframe] = useState(false);
   const dark = useResolvedTheme() === "dark";
+  const [plateSel, setPlateSel] = useState<{ versionId: string | null; plate: number | null }>({ versionId, plate: null });
+  const plate = plateSel.versionId === versionId ? plateSel.plate : null;
+  const shownModel = useMemo(() => {
+    if (!model || plate === null) return model;
+    try {
+      return plateModel(model, plate);
+    } catch {
+      return model; // leere Platte → alles zeigen
+    }
+  }, [model, plate]);
 
   if (error) return <Notice icon={<TriangleAlert className="size-8 text-destructive" />} text={t.viewer.error} />;
-  if (isLoading || !model) {
+  if (isLoading || !model || !shownModel) {
     return (
       <div role="status" className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
         <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
@@ -46,7 +57,7 @@ export function ModelViewer({ versionId, kind, link, toolbar = true }: Props) {
   return (
     <div className="relative h-full" title={t.viewer.resetHint}>
       <ModelScene
-        model={model}
+        model={shownModel}
         view={view}
         viewNonce={nonce}
         wireframe={wireframe}
@@ -66,6 +77,16 @@ export function ModelViewer({ versionId, kind, link, toolbar = true }: Props) {
             onWireframe={setWireframe}
           />
         </div>
+      )}
+      {toolbar && model.plates && (
+        <PlateTabs
+          plates={model.plates}
+          value={plate}
+          onChange={(p) => {
+            setPlateSel({ versionId, plate: p });
+            setNonce((n) => n + 1);
+          }}
+        />
       )}
       {model.triangles > LARGE_TRIANGLES && (
         <p className="absolute top-3 left-3 rounded-md bg-muted/80 px-2 py-1 text-xs text-muted-foreground">

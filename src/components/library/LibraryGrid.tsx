@@ -4,6 +4,7 @@ import { SearchX } from "lucide-react";
 import { useElementWidth } from "@/hooks/useElementWidth";
 import { useProjectQuery, useProjects } from "@/hooks/useProjects";
 import { useWheelZoom } from "@/hooks/useWheelZoom";
+import { useGridKeyboard } from "@/hooks/useGridKeyboard";
 import { errorMessage } from "@/lib/errors";
 import { buildRows, type DateField, headerIndexFor } from "@/lib/grouping";
 import { useUiStore } from "@/store/ui";
@@ -53,6 +54,7 @@ export function LibraryGrid() {
   });
 
   useEffect(() => virtualizer.measure(), [virtualizer, rowH, rows]);
+  useGridKeyboard(rows, items, scrollRef, (index) => virtualizer.scrollToIndex(index, { align: "auto" }));
 
   let message: ReactNode = null;
   if (error) {

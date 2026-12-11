@@ -6,6 +6,7 @@ pub mod analysis;
 pub mod annotations;
 pub mod detail;
 pub mod importer;
+pub mod manage;
 pub mod naming;
 pub mod organizer;
 pub mod projects;
@@ -77,6 +78,10 @@ pub enum LibraryError {
     FileStillPresent(String),
     #[error("Das Vorschaubild ist kein gültiges PNG.")]
     InvalidThumbnail,
+    #[error("Bitte einen Namen eingeben.")]
+    InvalidName,
+    #[error("Verschieben in den Papierkorb fehlgeschlagen: {0}")]
+    Trash(String),
 }
 
 impl From<rusqlite::Error> for LibraryError {
@@ -239,6 +244,10 @@ impl LibraryService {
         self.max_versions.store(max, Ordering::Relaxed);
     }
 
+    pub fn max_versions_per_file(&self) -> u32 {
+        self.max_versions.load(Ordering::Relaxed)
+    }
+
     fn write_lock(&self) -> Result<MutexGuard<'_, ()>, LibraryError> {
         self.vcs_lock.lock().map_err(|_| LibraryError::Poisoned)
     }
@@ -345,7 +354,10 @@ impl LibraryService {
         Ok(gc::storage_stats(&self.db)?)
     }
 
+    /// Wendet zuerst die Aufbewahrungsregel auf alle Dateien an und entfernt dann
+    /// nicht mehr referenzierte Blobs.
     pub fn run_gc(&self) -> Result<gc::GcReport, LibraryError> {
+        self.apply_retention_all()?;
         let _guard = self.write_lock()?;
         Ok(gc::run_gc(
             &self.db,

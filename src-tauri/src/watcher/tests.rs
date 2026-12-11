@@ -293,3 +293,55 @@ fn live_watcher_end_to_end() {
     assert_eq!(e.project_count(), 1);
     drop(handle);
 }
+
+#[test]
+fn own_rename_is_not_a_new_project_or_version() {
+    let e = env();
+    let src = e.write("Benchy.stl", b"v1");
+    e.p.process(vec![src]);
+    let id: String = e
+        .lib
+        .db()
+        .conn()
+        .unwrap()
+        .query_row("SELECT id FROM projects", [], |r| r.get(0))
+        .unwrap();
+    let old = e.path(&e.today_folder("Benchy"));
+    let folder = e.lib.rename_project(&id, "Boot").unwrap();
+    // Events, die ein echter Watcher melden würde: alter und neuer Ordner + Datei.
+    let new = e.path(&folder);
+    let out = e.p.process(vec![
+        old.clone(),
+        old.join("Benchy.stl"),
+        new.clone(),
+        new.join("Benchy.stl"),
+    ]);
+    assert!(
+        out.iter()
+            .all(|o| matches!(o, WatchOutcome::Changed { .. })),
+        "{out:?}"
+    );
+    assert_eq!(e.project_count(), 1);
+    assert_eq!(e.versions("Benchy.stl").len(), 1);
+}
+
+#[test]
+fn ignored_folder_is_not_adopted() {
+    let e = env();
+    let src = e.write("Benchy.stl", b"v1");
+    e.p.process(vec![src]);
+    let id: String = e
+        .lib
+        .db()
+        .conn()
+        .unwrap()
+        .query_row("SELECT id FROM projects", [], |r| r.get(0))
+        .unwrap();
+    e.lib
+        .delete_project(&id, crate::library::manage::DeleteMode::LibraryOnly)
+        .unwrap();
+    let changed = e.write(&format!("{}/Benchy.stl", e.today_folder("Benchy")), b"v2");
+    let out = e.p.process(vec![changed]);
+    assert!(out.is_empty(), "{out:?}");
+    assert_eq!(e.project_count(), 0);
+}

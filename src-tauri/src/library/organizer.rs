@@ -238,7 +238,7 @@ impl LibraryService {
     }
 
     /// Bereits vergebene Ordnernamen (Festplatte + DB), kleingeschrieben.
-    fn taken_folder_names(&self) -> Result<HashSet<String>, LibraryError> {
+    pub(super) fn taken_folder_names(&self) -> Result<HashSet<String>, LibraryError> {
         let mut taken: HashSet<String> = queries::project_folders(&*self.db.conn()?)?
             .into_iter()
             .map(|(_, f)| f.to_lowercase())

@@ -6,6 +6,7 @@ import { ThreeMFLoader } from "three/examples/jsm/loaders/3MFLoader.js";
 import { readModelBytes } from "@/api/commands";
 import type { FileKind } from "@/api/types";
 import { meshesToGroup } from "./meshPayload";
+import { readPlateAssignment } from "./plates";
 import { convertStep } from "./stepClient";
 
 export interface LoadedModel {
@@ -16,6 +17,8 @@ export interface LoadedModel {
   radius: number;
   /** Mittelpunkt der Bounding-Box (nach dem Normalisieren) */
   center: Vector3;
+  /** Plattennummern (nur 3MF mit mehr als einer Platte) */
+  plates?: number[];
 }
 
 export class UnsupportedPreviewError extends Error {}
@@ -68,16 +71,33 @@ export async function parseModel(bytes: ArrayBuffer, kind: FileKind): Promise<Lo
     return normalize(new Mesh(geometry, defaultMaterial()));
   }
   if (kind === "3mf") {
+    const assignment = readPlateAssignment(bytes);
     const group = new ThreeMFLoader().parse(bytes);
     group.traverse((o) => {
       if (o instanceof Mesh && !o.material) o.material = defaultMaterial();
     });
-    return normalize(group);
+    const model = normalize(group);
+    if (assignment && assignment.length === group.children.length) {
+      group.children.forEach((c, i) => (c.userData.plate = assignment[i]));
+      const plates = [...new Set(assignment.filter((p): p is number => p !== null))].sort((a, b) => a - b);
+      if (plates.length > 1) model.plates = plates;
+    }
+    return model;
   }
   if (kind === "step") {
     return normalize(meshesToGroup(await convertStep(bytes)));
   }
   throw new UnsupportedPreviewError(kind);
+}
+
+/** Nur die Objekte einer Platte, neu eingepasst. Geometrie wird geteilt (nicht freigeben). */
+export function plateModel(model: LoadedModel, plate: number): LoadedModel {
+  const inner = model.object.children[0];
+  const group = new Group();
+  for (const c of inner?.children ?? []) {
+    if (c.userData.plate === plate) group.add(c.clone());
+  }
+  return normalize(group);
 }
 
 export function disposeObject(obj: Object3D) {

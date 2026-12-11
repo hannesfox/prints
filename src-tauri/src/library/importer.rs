@@ -191,6 +191,8 @@ pub(crate) struct Known {
     /// Dateiname (klein, nur Dateiname ohne Pfad) → Kandidaten für Fall A,
     /// nur Dateien, die vor diesem Lauf bekannt waren.
     by_name: HashMap<String, Vec<queries::KnownFile>>,
+    /// Ignorierte Ordnernamen (klein), siehe `manage::DeleteMode::LibraryOnly`.
+    pub(crate) ignored: HashSet<String>,
 }
 
 impl Known {
@@ -212,10 +214,12 @@ impl Known {
             by_name.entry(base).or_default().push(f.clone());
             files.insert((f.project_id.clone(), f.file_name.to_lowercase()), f);
         }
+        let ignored = super::manage::ignored_folders(&conn)?;
         Ok(Self {
             projects,
             files,
             by_name,
+            ignored,
         })
     }
 
@@ -250,6 +254,11 @@ pub fn run_import(
         ..Default::default()
     };
     let mut known = Known::load(lib)?;
+    candidates.retain(|c| {
+        c.top
+            .as_ref()
+            .is_none_or(|t| !known.ignored.contains(&t.to_lowercase()))
+    });
     let mut touched: HashSet<String> = HashSet::new();
 
     // Ältestes Änderungsdatum je Unterordner (= created_at neuer Ordner-Projekte).

@@ -16,6 +16,7 @@ import { DetailPanel } from "./DetailPanel";
 import { FavoriteButton } from "./FavoriteButton";
 import { LabelDialog } from "./LabelDialog";
 import { ModelViewer } from "./ModelViewer";
+import { ProjectMenu } from "./ProjectMenu";
 import { VersionBanner } from "./VersionBanner";
 
 export function DetailView() {
@@ -85,6 +86,7 @@ export function DetailView() {
             {project?.name}
           </h1>
           {project && <FavoriteButton id={project.id} favorite={project.favorite} />}
+          {project && <ProjectMenu project={project} />}
         </header>
         <div className="relative min-h-0 flex-1 bg-gradient-to-b from-muted/30 to-background">
           {error ? (

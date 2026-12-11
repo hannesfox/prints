@@ -10,6 +10,7 @@ import { SortMenu } from "@/components/search/SortMenu";
 import { ImportDialog } from "@/components/onboarding/ImportDialog";
 import { LibraryOpenError } from "@/components/library/LibraryOpenError";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
+import { ProjectDialogs } from "@/components/library/actions/ProjectDialogs";
 import { useLibraryStatus } from "@/hooks/useSettings";
 import { isMac } from "@/lib/platform";
 import { cn } from "@/lib/utils";
@@ -87,6 +88,7 @@ export function AppShell() {
         )}
       </main>
       <SettingsDialog />
+      <ProjectDialogs />
       <ImportDialog />
     </div>
   );

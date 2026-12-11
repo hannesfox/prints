@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { useDetailStore } from "@/store/detail";
 import { useUiStore } from "@/store/ui";
 import { canHover } from "./hover";
+import { ProjectContextMenu } from "./ProjectContextMenu";
 
 const HoverPreview = lazy(() => import("./HoverPreview").then((m) => ({ default: m.HoverPreview })));
 import { t } from "@/i18n/de";
@@ -71,15 +72,25 @@ const badge = "rounded-md bg-background/80 px-1.5 py-0.5 text-[10px] leading-non
 
 export const ProjectTile = memo(function ProjectTile({ project, dateField }: Props) {
   const { live, onPointerEnter, onPointerLeave } = useHoverLive(project);
+  const selected = useUiStore((s) => s.selectedId === project.id);
+  const select = () => useUiStore.getState().setSelectedId(project.id);
   return (
+    <ProjectContextMenu project={project}>
     <button
       type="button"
+      data-project-id={project.id}
       className="group flex min-w-0 flex-col gap-1.5 rounded-xl text-left outline-none"
       aria-label={project.name}
+      aria-current={selected || undefined}
       onClick={() => {
+        select();
         useUiStore.getState().setHoverId(null);
         useDetailStore.getState().open(project.id);
       }}
+      onFocus={select}
+      onContextMenu={select}
+      // Leertaste = Schnellvorschau (im Raster-Hook), nicht „Klick“.
+      onKeyUp={(e) => e.key === " " && e.preventDefault()}
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
@@ -87,6 +98,7 @@ export const ProjectTile = memo(function ProjectTile({ project, dateField }: Pro
         className={cn(
           "relative aspect-square w-full overflow-hidden rounded-xl bg-muted/50 ring-1 ring-border/60",
           "transition-shadow duration-200 group-hover:shadow-md motion-reduce:transition-none",
+          selected && "ring-2 ring-primary/70",
           "group-focus-visible:ring-2 group-focus-visible:ring-primary",
         )}
       >
@@ -125,5 +137,6 @@ export const ProjectTile = memo(function ProjectTile({ project, dateField }: Pro
         <p className="text-xs text-muted-foreground">{tileDate(project[dateField])}</p>
       </div>
     </button>
+    </ProjectContextMenu>
   );
 });

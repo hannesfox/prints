@@ -133,6 +133,14 @@ impl LibraryService {
         Ok((self.layout.root().join(loc.relative_path()), kind))
     }
 
+    /// Projekt, zu dem eine Datei gehört.
+    pub fn project_of_file(&self, file_id: &str) -> Result<String, LibraryError> {
+        let conn = self.db.conn()?;
+        let loc = queries::file_location(&conn, file_id)?
+            .ok_or_else(|| VcsError::FileNotFound(file_id.to_string()))?;
+        Ok(loc.project_id)
+    }
+
     /// Dateityp der Datei, zu der eine Version gehört.
     pub fn version_kind(&self, version_id: &str) -> Result<String, LibraryError> {
         let conn = self.db.conn()?;
