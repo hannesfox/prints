@@ -16,8 +16,8 @@ self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
     const result = lib.ReadStepFile(new Uint8Array(bytes), {
       linearUnit: "millimeter",
       linearDeflectionType: "bounding_box_ratio",
-      linearDeflection: 0.001,
-      angularDeflection: 0.5,
+      linearDeflection: 0.0005,
+      angularDeflection: 0.1, // ≈ 6° – gröber gibt Streifen an Rundungen und Senkungen
     });
     if (!result.success) throw new Error("STEP-Datei konnte nicht gelesen werden");
     const meshes: MeshPayload[] = result.meshes.map((m) => ({

@@ -57,6 +57,16 @@ function Link({ link }: { link: CameraLink }) {
   return null;
 }
 
+/** Drahtgitter umschalten und sofort neu zeichnen (Canvas rendert nur bei Bedarf). */
+function Wireframe({ object, on }: { object: Object3D; on: boolean }) {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    setWireframe(object, on);
+    invalidate();
+  }, [object, on, invalidate]);
+  return null;
+}
+
 function Spin({ target }: { target: Object3D }) {
   useFrame((_, dt) => {
     target.rotation.y += dt * 0.6;
@@ -81,7 +91,6 @@ export interface ModelSceneProps {
 export function ModelScene({ model, view = "iso", viewNonce = 0, wireframe = false, spin = false, grid = true, dark = false, link, onReset }: ModelSceneProps) {
   const object = useMemo(() => cloneForViewer(model), [model]);
   useEffect(() => () => disposeMaterials(object), [object]);
-  useEffect(() => setWireframe(object, wireframe), [object, wireframe]);
   const r = model.radius;
 
   return (
@@ -97,6 +106,7 @@ export function ModelScene({ model, view = "iso", viewNonce = 0, wireframe = fal
       <directionalLight position={[1, 2, 1.4]} intensity={1.8} />
       <directionalLight position={[-1.2, 0.6, -1]} intensity={0.5} />
       <primitive object={object} />
+      <Wireframe object={object} on={wireframe} />
       {spin && <Spin target={object} />}
       {grid && (
         <Grid
