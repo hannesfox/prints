@@ -242,6 +242,30 @@ pub fn resolve<'a>(
         .ok_or(SlicerError::NoneAvailable)
 }
 
+/// PrusaSlicer (auch Vorabversionen wie „PrusaSlicer-3.0.0-alpha15.app“)?
+pub fn is_prusa(slicer: &SlicerInfo) -> bool {
+    if slicer.id == "prusa" {
+        return true;
+    }
+    let name = slicer
+        .path
+        .file_name()
+        .map(|n| {
+            n.to_string_lossy()
+                .to_lowercase()
+                .replace(['-', ' ', '_'], "")
+        })
+        .unwrap_or_default();
+    name.starts_with("prusaslicer")
+        || name.starts_with("prusa3d.prusaslicer")
+        || name.contains("prusa3d.prusaslicer")
+}
+
+/// PrusaSlicer übernimmt Dateien zuverlässig nur über `--single-instance`:
+/// Läuft er schon, wird die Datei an das offene Fenster weitergereicht.
+/// (PrusaSlicer 3.0 ignoriert das macOS-Ereignis „Dokument öffnen“.)
+const PRUSA_SINGLE_INSTANCE: &str = "--single-instance";
+
 /// Startbefehl für einen Slicer (ohne ihn auszuführen – testbar).
 pub fn command_for(slicer: &SlicerInfo, file: &Path) -> Command {
     let mut cmd = match slicer.launch {
@@ -257,6 +281,9 @@ pub fn command_for(slicer: &SlicerInfo, file: &Path) -> Command {
         }
         LaunchKind::Direct => Command::new(&slicer.path),
     };
+    if is_prusa(slicer) && slicer.launch != LaunchKind::MacOpenApp {
+        cmd.arg(PRUSA_SINGLE_INSTANCE);
+    }
     cmd.arg(file)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -267,6 +294,9 @@ pub fn command_for(slicer: &SlicerInfo, file: &Path) -> Command {
 
 /// Startet den Slicer, ohne auf sein Ende zu warten.
 pub fn launch(slicer: &SlicerInfo, file: &Path) -> Result<(), SlicerError> {
+    if slicer.launch == LaunchKind::MacOpenApp && is_prusa(slicer) {
+        return macos::launch_prusa(slicer, file);
+    }
     let mut child = command_for(slicer, file)
         .spawn()
         .map_err(|source| SlicerError::Launch {
@@ -500,6 +530,46 @@ pub(crate) mod tests {
         let c = command_for(&sl, file);
         assert_eq!(c.get_program(), "/usr/bin/bambu-studio");
         assert_eq!(args(&c), ["/lib/Benchy_2026-12-10/Benchy.3mf"]);
+    }
+
+    #[test]
+    fn prusa_gets_single_instance_flag() {
+        let file = Path::new("/lib/A/Teil.stl");
+        let args = |c: &Command| {
+            c.get_args()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+        };
+        let mut sl = s("prusa");
+        sl.launch = LaunchKind::Direct;
+        sl.path = PathBuf::from("/usr/bin/prusa-slicer");
+        assert_eq!(
+            args(&command_for(&sl, file)),
+            ["--single-instance", "/lib/A/Teil.stl"]
+        );
+        sl.launch = LaunchKind::Flatpak;
+        sl.path = PathBuf::from("com.prusa3d.PrusaSlicer");
+        assert_eq!(
+            args(&command_for(&sl, file)),
+            [
+                "run",
+                "com.prusa3d.PrusaSlicer",
+                "--single-instance",
+                "/lib/A/Teil.stl"
+            ]
+        );
+        // Eigener Slicer, der PrusaSlicer ist
+        let custom = SlicerInfo {
+            id: "custom-1".into(),
+            name: "Prusa Alpha".into(),
+            path: PathBuf::from("/Applications/PrusaSlicer-3.0.0-alpha15.app"),
+            launch: LaunchKind::MacOpenApp,
+            detected: false,
+        };
+        assert!(is_prusa(&custom));
+        assert!(!is_prusa(&s("bambu")));
+        let c = macos::prusa_forward_command(Path::new("/A.app/Contents/MacOS/PrusaSlicer"), file);
+        assert_eq!(args(&c), ["--single-instance", "/lib/A/Teil.stl"]);
     }
 
     #[test]

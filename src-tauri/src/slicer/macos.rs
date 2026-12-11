@@ -47,6 +47,97 @@ pub fn detect(fs: &dyn Fs) -> Vec<SlicerInfo> {
     found
 }
 
+// ── PrusaSlicer starten ──────────────────────────────────────────────────
+
+use std::path::Path;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+use super::{SlicerError, PRUSA_SINGLE_INSTANCE};
+
+/// Wie lange auf den Prozess nach `open -a` gewartet wird.
+const START_TIMEOUT: Duration = Duration::from_secs(20);
+/// Kurze Pause nach dem Start, bevor die Datei weitergereicht wird.
+const SETTLE: Duration = Duration::from_millis(1500);
+
+/// Programmdatei im Bundle (`CFBundleExecutable`, sonst „PrusaSlicer“).
+pub fn bundle_executable(app: &Path) -> PathBuf {
+    let name = Command::new("plutil")
+        .args(["-extract", "CFBundleExecutable", "raw", "-o", "-"])
+        .arg(app.join("Contents/Info.plist"))
+        .stderr(Stdio::null())
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty() && !s.contains('/'))
+        .unwrap_or_else(|| "PrusaSlicer".to_string());
+    app.join("Contents/MacOS").join(name)
+}
+
+/// Befehl, der die Datei an eine laufende PrusaSlicer-Instanz übergibt
+/// (bzw. eine neue startet, falls keine läuft).
+pub fn prusa_forward_command(exe: &Path, file: &Path) -> Command {
+    let mut c = Command::new(exe);
+    c.arg(PRUSA_SINGLE_INSTANCE)
+        .arg(file)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    c
+}
+
+fn is_running(exe: &Path) -> bool {
+    Command::new("pgrep")
+        .arg("-f")
+        .arg(exe)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
+/// PrusaSlicer ignoriert unter macOS (3.0) das Ereignis „Dokument öffnen“ und
+/// Dateien beim Kaltstart. Verlässlich ist: App normal starten, warten, bis der
+/// Prozess läuft, dann die Datei per `--single-instance` an ihn weiterreichen.
+/// Läuft im Hintergrund; der Aufruf kehrt sofort zurück.
+pub fn launch_prusa(slicer: &SlicerInfo, file: &Path) -> Result<(), SlicerError> {
+    let exe = bundle_executable(&slicer.path);
+    if !exe.is_file() {
+        return Err(SlicerError::InvalidPath(slicer.path.clone()));
+    }
+    let app = slicer.path.clone();
+    let file = file.to_path_buf();
+    let name = slicer.name.clone();
+    std::thread::spawn(move || {
+        let was_running = is_running(&exe);
+        // Startet bzw. holt das Fenster nach vorn.
+        let _ = Command::new("open")
+            .arg("-a")
+            .arg(&app)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        if !was_running {
+            let start = Instant::now();
+            while !is_running(&exe) && start.elapsed() < START_TIMEOUT {
+                std::thread::sleep(Duration::from_millis(250));
+            }
+            std::thread::sleep(SETTLE);
+        }
+        match prusa_forward_command(&exe, &file).status() {
+            Ok(_) => {
+                tracing::info!(slicer = %name, file = %file.display(), "Datei an PrusaSlicer übergeben")
+            }
+            Err(e) => {
+                tracing::warn!(slicer = %name, error = %e, "Übergabe an PrusaSlicer fehlgeschlagen")
+            }
+        }
+    });
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
