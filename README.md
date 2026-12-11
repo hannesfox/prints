@@ -1,62 +1,73 @@
-# PrintVault
+<p align="center">
+  <img src="app-icon.png" width="96" alt="PrintVault-Icon">
+</p>
 
-3D-Druck-Bibliothek für `.3mf`, `.stl` und `.step` – automatisch sortiert, mit vollständigem Versionsverlauf. Desktop-App für Windows, macOS und Linux (Tauri 2 + React).
+<h1 align="center">PrintVault</h1>
 
-## Funktionen
+<p align="center">
+  Deine 3D-Druckdateien – ordentlich sortiert, mit Vorschau und vollständigem Versionsverlauf.<br>
+  Für <code>.3mf</code>, <code>.stl</code> und <code>.step</code> · Windows, macOS und Linux
+</p>
 
-- **Bibliotheksordner** mit automatischem Einsortieren: Aus dem Slicer gespeicherte Dateien landen in einem Projektordner `Name_JJJJ-MM-TT`; erneutes Speichern ergibt eine neue Version statt eines Duplikats.
-- **Versionsverlauf wie bei Git**, ohne Git: jede Änderung als neue Version. Wiederherstellen erzeugt eine neue Version, nichts geht verloren. Labels, Export, Vergleich zweier Versionen.
-- **Raster wie in Apple Fotos**, nach Monaten gruppiert, mit Vorschaubildern (aus der 3MF oder für STL/STEP selbst gerendert) und Live-3D beim Darüberfahren.
-- **Detailansicht** mit 3D-Viewer (3MF, STL, STEP), Dateien, Verlauf, Druckinfos, Tags und Notizen.
-- **In Slicer öffnen**: Bambu Studio, OrcaSlicer und PrusaSlicer werden erkannt; eigene Programme lassen sich hinzufügen.
-- **Suche & Filter** nach Name, Datum, Dateityp, Tags, Favoriten, Drucker, Filament, Slicer.
+![Bibliothek mit Beispielteilen](docs/images/bibliothek.png)
 
-### Tastenkürzel
+## Was PrintVault macht
+
+PrintVault ist eine Bibliothek für 3D-Modelle, so ähnlich wie die Fotos-App, nur für Druckdateien.
+
+- **Speichern und vergessen:** Speichere aus dem Slicer einfach in deinen Bibliotheksordner. PrintVault legt automatisch einen Projektordner `Name_JJJJ-MM-TT` an.
+- **Nichts geht verloren:** Jedes erneute Speichern wird eine neue Version. Ältere Versionen lassen sich ansehen, vergleichen, exportieren und wiederherstellen, ganz ohne Git.
+- **Alles auf einen Blick:** Raster nach Monaten, Vorschaubilder (aus der 3MF oder automatisch gerendert) und Live-3D beim Darüberfahren.
+- **Direkt in den Slicer:** Bambu Studio, OrcaSlicer und PrusaSlicer werden erkannt, eigene Programme lassen sich hinzufügen.
+- **Schnell gefunden:** Suche und Filter nach Name, Datum, Dateityp, Tags, Favoriten, Drucker oder Filament.
+- **Hell und dunkel**, komplett per Tastatur bedienbar.
+
+![Detailansicht mit 3D-Vorschau](docs/images/detail.png)
+
+## Installation
+
+Die fertigen Installer gibt es unter [Releases](https://github.com/hannesfox/prints/releases):
+
+| System | Datei |
+|---|---|
+| Windows | `.msi` oder `-setup.exe` |
+| macOS (Apple Silicon / Intel) | `aarch64.dmg` / `x64.dmg` |
+| Linux | `.AppImage`, `.deb` oder `.rpm` |
+
+Die Builds sind noch nicht signiert:
+
+- **macOS:** Beim ersten Start Rechtsklick → „Öffnen“, oder `xattr -cr /Applications/PrintVault.app`.
+- **Windows:** SmartScreen → „Weitere Informationen“ → „Trotzdem ausführen“.
+- **Linux:** `chmod +x PrintVault_*.AppImage`.
+
+## Tastenkürzel
 
 | Taste | Aktion |
 |---|---|
-| Pfeiltasten, Pos1, Ende | Projekt im Raster auswählen |
-| Enter | Detailansicht öffnen |
+| Pfeiltasten | Projekt auswählen |
+| Enter / Esc | Detailansicht öffnen / schließen |
 | Leertaste | Schnellvorschau |
 | ⌘/Strg + O | Im Standard-Slicer öffnen |
 | ⌘/Strg + F | Suche |
-| Entf bzw. ⌘ + ⌫ | Projekt löschen (mit Rückfrage) |
 | ⌘/Strg + Mausrad | Größe der Vorschaubilder |
-| Esc | Detailansicht schließen |
 
-### Wo liegen die Daten?
+## Wo liegen meine Daten?
 
-Alles, was zur Bibliothek gehört (Datenbank, Versionen, Vorschaubilder), liegt im versteckten Ordner `.printvault` innerhalb des Bibliotheksordners. Wer den Ordner kopiert, nimmt den Verlauf mit. App-Einstellungen (gewählter Ordner, Slicer, Erscheinungsbild) liegen im Konfigurationsordner der App. Logs lassen sich unter *Einstellungen → Allgemein → Logs öffnen* einsehen.
+Alles bleibt in deinem Bibliotheksordner: Die Projektordner enthalten immer die aktuelle Datei, Verlauf, Datenbank und Vorschaubilder liegen im versteckten Ordner `.printvault`. Wer den Ordner kopiert, nimmt den ganzen Verlauf mit.
 
 ## Entwicklung
 
-Voraussetzungen: Rust (rustup), Node.js LTS, pnpm (`corepack enable pnpm`). Unter Linux zusätzlich die [Tauri-Voraussetzungen](https://tauri.app/start/prerequisites/).
+Gebaut mit [Tauri 2](https://tauri.app) (Rust) und React + three.js. Voraussetzungen: Rust, Node.js LTS und pnpm.
 
 ```bash
 pnpm install
 pnpm tauri dev
 ```
 
-Prüfungen:
-
-```bash
-cargo fmt --manifest-path src-tauri/Cargo.toml --check
-cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-cargo test --manifest-path src-tauri/Cargo.toml
-pnpm typecheck
-pnpm vitest run
-```
-
-## Installation unsignierter Builds
-
-Bis Code-Signing eingerichtet ist:
-
-- **macOS:** Beim ersten Öffnen Rechtsklick → „Öffnen“, oder im Terminal `xattr -cr /Applications/PrintVault.app`.
-- **Windows:** SmartScreen-Warnung → „Weitere Informationen“ → „Trotzdem ausführen“.
-- **Linux:** AppImage ausführbar machen (`chmod +x PrintVault_*.AppImage`).
+Tests: `cargo test --manifest-path src-tauri/Cargo.toml` und `pnpm vitest run`. Architekturentscheidungen stehen in [docs/DECISIONS.md](docs/DECISIONS.md), Änderungen im [CHANGELOG](CHANGELOG.md).
 
 ## Lizenz
 
-Apache-2.0, siehe [LICENSE](LICENSE).
+Apache-2.0, siehe [LICENSE](LICENSE). Für die STEP-Vorschau wird [occt-import-js](https://github.com/kovacsv/occt-import-js) (LGPL-2.1, enthält Open CASCADE Technology) als separates WebAssembly-Modul mitgeliefert.
 
-Für die STEP-Vorschau wird [occt-import-js](https://github.com/kovacsv/occt-import-js) (LGPL-2.1, enthält Open CASCADE Technology) als separates WebAssembly-Modul mitgeliefert.
+Die Teile auf den Screenshots sind generierte Beispielmodelle.

@@ -2,7 +2,7 @@
 
 Alle nennenswerten Änderungen an PrintVault. Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
-## [Unveröffentlicht]
+## [0.1.0] – 2026-12-11
 
 ### Hinzugefügt
 - Bibliotheksordner mit Ersteinrichtung, Import bestehender Dateien (lose Dateien und Unterordner) und Fortschrittsanzeige.
@@ -18,3 +18,12 @@ Alle nennenswerten Änderungen an PrintVault. Format angelehnt an [Keep a Change
 - Tastaturbedienung im Raster (Pfeiltasten, Enter, Leertaste für die Schnellvorschau, ⌘/Strg+O, Entf).
 - Einstellungen für Speicher und Verlauf (Statistik, maximale Versionen pro Datei, Aufräumen, Bibliothek prüfen mit Übernahme geänderter Arbeitskopien), regelmäßiges Neueinlesen und „Logs öffnen“.
 - App-Icon.
+
+### Behoben
+- PrusaSlicer (macOS) lädt die Datei jetzt zuverlässig: Übergabe per `--single-instance` an das laufende Fenster.
+- Große 3MF-Dateien lassen die Oberfläche nicht mehr einfrieren: Die Geometrie wird im Hintergrund vom Backend gelesen.
+- Scharfe Kanten von 3MF-Modellen werden nicht mehr verwaschen dargestellt; STEP-Modelle werden feiner aufgelöst.
+- Drahtgitter-Ansicht schaltet sofort um.
+
+### Geändert
+- Helles Erscheinungsbild ist weniger grell.
