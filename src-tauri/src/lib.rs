@@ -1,4 +1,4 @@
-//! PrintVault – Bibliothek für 3D-Druckdateien.
+//! Prints – Bibliothek für 3D-Druckdateien.
 
 pub mod commands;
 pub mod config;
@@ -27,7 +27,7 @@ pub fn run() {
                 .targets([
                     Target::new(TargetKind::Stdout),
                     Target::new(TargetKind::LogDir {
-                        file_name: Some("printvault".into()),
+                        file_name: Some("prints".into()),
                     }),
                     Target::new(TargetKind::Webview),
                 ])
@@ -98,5 +98,5 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         // Ohne laufende Tauri-Runtime kann die App nicht sinnvoll weiterarbeiten.
-        .expect("Fehler beim Starten von PrintVault");
+        .expect("Fehler beim Starten von Prints");
 }

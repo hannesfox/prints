@@ -1,6 +1,6 @@
-# CLAUDE.md – PrintVault (3D-Druck-Bibliothek)
+# CLAUDE.md – Prints (3D-Druck-Bibliothek)
 
-> Arbeitsname: **PrintVault**. Name bei Bedarf ändern (Bundle-ID, Fenstertitel, Ordner `.printvault`).
+> App-Name: **Prints** (früher Arbeitsname „PrintVault“). Bundle-ID `com.hannesfox.printvault` und interner Ordner `.printvault` bleiben bewusst unverändert, siehe `docs/DECISIONS.md` (2026-12-12). Wo unten noch „PrintVault“ steht, ist „Prints“ gemeint.
 
 Diese Datei ist die verbindliche Bauanleitung für das Projekt. Lies sie vollständig, bevor du Code schreibst, und halte dich an Architektur, Konventionen und Meilenstein-Reihenfolge. Wenn eine Entscheidung hier nicht geregelt ist: einfachste robuste Lösung wählen und in `docs/DECISIONS.md` kurz festhalten.
 

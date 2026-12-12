@@ -17,7 +17,7 @@ Thumbs.db
 .env.*
 *.local
 
-# PrintVault-Testbibliotheken
+# Prints-Testbibliotheken
 .printvault/
 
 # Editoren

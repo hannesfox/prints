@@ -77,14 +77,10 @@ jobs:
           - name: Windows
             platform: windows-latest
             args: ''
-          - name: macOS (Apple Silicon)
+          - name: macOS (Universal)
             platform: macos-latest
-            args: '--target aarch64-apple-darwin'
-            rust_targets: aarch64-apple-darwin
-          - name: macOS (Intel)
-            platform: macos-latest
-            args: '--target x86_64-apple-darwin'
-            rust_targets: x86_64-apple-darwin
+            args: '--target universal-apple-darwin'
+            rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
           - name: Linux
             platform: ubuntu-22.04
             args: ''
@@ -122,13 +118,13 @@ jobs:
           # APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY, APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID
         with:
           tagName: v__VERSION__
-          releaseName: 'PrintVault v__VERSION__'
+          releaseName: 'Prints v__VERSION__'
           releaseBody: |
             Änderungen: siehe [CHANGELOG.md](https://github.com/hannesfox/prints/blob/main/CHANGELOG.md).
 
             **Downloads**
             - Windows: `.msi` oder `-setup.exe`
-            - macOS Apple Silicon (M1–M4): `aarch64.dmg` · Intel-Mac: `x64.dmg`
+            - macOS (Apple Silicon & Intel): `universal.dmg`
             - Linux: `.AppImage`, `.deb` (Ubuntu/Debian) oder `.rpm` (Fedora)
           releaseDraft: false
           prerelease: false

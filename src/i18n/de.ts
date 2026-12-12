@@ -1,7 +1,7 @@
 // Alle UI-Texte. Weitere Sprachen später als gleich aufgebaute Dateien.
 export const de = {
   app: {
-    name: "PrintVault",
+    name: "Prints",
   },
   common: {
     back: "Zurück",
@@ -12,13 +12,13 @@ export const de = {
     unknownError: "Unbekannter Fehler",
   },
   onboarding: {
-    welcomeTitle: "Willkommen bei PrintVault",
+    welcomeTitle: "Willkommen bei Prints",
     welcomeText:
       "Deine 3D-Druckdateien an einem Ort – automatisch sortiert, mit vollständigem Versionsverlauf.",
     start: "Los geht's",
     folderTitle: "Bibliotheksordner wählen",
     folderText:
-      "In diesem Ordner sammelt PrintVault deine Projekte. Speichere Dateien aus deinem Slicer einfach hierhin – sie werden automatisch einsortiert.",
+      "In diesem Ordner sammelt Prints deine Projekte. Speichere Dateien aus deinem Slicer einfach hierhin – sie werden automatisch einsortiert.",
     folderSuggestion: "Vorschlag verwenden",
     folderChoose: "Anderen Ordner wählen…",
     folderDialogTitle: "Bibliotheksordner wählen",
@@ -27,7 +27,7 @@ export const de = {
       n === 1 ? "1 Datei gefunden" : `${n} Dateien gefunden`,
     filesNone: "Der Ordner enthält noch keine 3D-Dateien.",
     filesExisting: (n: number) =>
-      `Dieser Ordner ist bereits eine PrintVault-Bibliothek mit ${n} ${n === 1 ? "Projekt" : "Projekten"}.`,
+      `Dieser Ordner ist bereits eine Prints-Bibliothek mit ${n} ${n === 1 ? "Projekt" : "Projekten"}.`,
     filesExplain:
       "Lose Dateien bekommen je einen Projektordner „Name_Datum“. Bestehende Unterordner können unverändert als Projekte übernommen werden.",
     subfoldersAsProjects: "Unterordner als Projekte übernehmen",
@@ -290,7 +290,7 @@ export const de = {
     deleteTrashHint: "Der Projektordner wandert in den Papierkorb und kann dort wiederhergestellt werden.",
     deleteLibraryOnly: "Nur aus der Bibliothek entfernen",
     deleteLibraryOnlyHint:
-      "Die Dateien bleiben im Ordner, PrintVault ignoriert ihn künftig. In den Einstellungen kannst du ihn wieder aufnehmen.",
+      "Die Dateien bleiben im Ordner, Prints ignoriert ihn künftig. In den Einstellungen kannst du ihn wieder aufnehmen.",
     deleteHistory: "Der Versionsverlauf dieses Projekts wird entfernt.",
     deleteConfirm: "Löschen",
     deleted: (name: string) => `„${name}“ gelöscht`,

@@ -1,6 +1,6 @@
 //! Git-artige Versionierung (CLAUDE.md, Abschnitt 7), selbst implementiert.
 //!
-//! | Git | PrintVault |
+//! | Git | Prints |
 //! |---|---|
 //! | Blob | `.printvault/objects/<hash>` |
 //! | Commit mit Parent | `versions` mit `parent_id` |

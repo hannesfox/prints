@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="app-icon.png" width="96" alt="PrintVault-Icon">
+  <img src="app-icon.png" width="96" alt="Prints-Icon">
 </p>
 
-<h1 align="center">PrintVault</h1>
+<h1 align="center">Prints</h1>
 
 <p align="center">
   Deine 3D-Druckdateien – ordentlich sortiert, mit Vorschau und vollständigem Versionsverlauf.<br>
@@ -11,11 +11,11 @@
 
 ![Bibliothek mit Beispielteilen](docs/images/bibliothek.png)
 
-## Was PrintVault macht
+## Was Prints macht
 
-PrintVault ist eine Bibliothek für 3D-Modelle, so ähnlich wie die Fotos-App, nur für Druckdateien.
+Prints ist eine Bibliothek für 3D-Modelle, so ähnlich wie die Fotos-App, nur für Druckdateien.
 
-- **Speichern und vergessen:** Speichere aus dem Slicer einfach in deinen Bibliotheksordner. PrintVault legt automatisch einen Projektordner `Name_JJJJ-MM-TT` an.
+- **Speichern und vergessen:** Speichere aus dem Slicer einfach in deinen Bibliotheksordner. Prints legt automatisch einen Projektordner `Name_JJJJ-MM-TT` an.
 - **Nichts geht verloren:** Jedes erneute Speichern wird eine neue Version. Ältere Versionen lassen sich ansehen, vergleichen, exportieren und wiederherstellen, ganz ohne Git.
 - **Alles auf einen Blick:** Raster nach Monaten, Vorschaubilder (aus der 3MF oder automatisch gerendert) und Live-3D beim Darüberfahren.
 - **Direkt in den Slicer:** Bambu Studio, OrcaSlicer und PrusaSlicer werden erkannt, eigene Programme lassen sich hinzufügen.
@@ -36,9 +36,9 @@ Die fertigen Installer gibt es unter [Releases](https://github.com/hannesfox/pri
 
 Die Builds sind noch nicht signiert:
 
-- **macOS:** Beim ersten Start Rechtsklick → „Öffnen“, oder `xattr -cr /Applications/PrintVault.app`.
+- **macOS:** Beim ersten Start Rechtsklick → „Öffnen“, oder `xattr -cr /Applications/Prints.app`.
 - **Windows:** SmartScreen → „Weitere Informationen“ → „Trotzdem ausführen“.
-- **Linux:** `chmod +x PrintVault_*.AppImage`.
+- **Linux:** `chmod +x Prints_*.AppImage`.
 
 ## Tastenkürzel
 

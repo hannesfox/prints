@@ -501,7 +501,7 @@ pub fn start(
     let stop_c = stopped.clone();
     let sink_c = sink.clone();
     std::thread::Builder::new()
-        .name("printvault-watcher".into())
+        .name("prints-watcher".into())
         .spawn(move || {
             while let Some(msg) = rx.blocking_recv() {
                 if stop_c.load(Ordering::SeqCst) {

@@ -128,7 +128,7 @@ impl LibraryLayout {
     pub fn library_json(&self) -> PathBuf {
         self.internal_dir().join("library.json")
     }
-    /// Gibt es hier schon eine PrintVault-Bibliothek?
+    /// Gibt es hier schon eine Prints-Bibliothek?
     pub fn exists(&self) -> bool {
         self.library_json().is_file()
     }
