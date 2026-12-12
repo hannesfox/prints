@@ -44,6 +44,18 @@
     ],
     "macOS": {
       "signingIdentity": "-"
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEMyQjA3ODdENEU3OEJBQzgKUldUSXVuaE9mWGl3d3Y5TVdaMjdSZy8ydW1XVGhNL1dkUHZjeHVRL09Qb1ZleWtsRFNTVVVWWDAK",
+      "endpoints": [
+        "https://github.com/hannesfox/prints/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

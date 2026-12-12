@@ -332,6 +332,25 @@ export const de = {
     open: "Logs öffnen",
     title: "Fehlersuche",
   },
+  updater: {
+    title: "Updates",
+    currentVersion: (v: string) => `Installiert: Version ${v}`,
+    check: "Nach Updates suchen",
+    checking: "Suche nach Updates…",
+    upToDate: "Prints ist auf dem neuesten Stand.",
+    available: (v: string) => `Version ${v} ist verfügbar.`,
+    install: "Installieren und neu starten",
+    installShort: "Installieren",
+    later: "Später",
+    downloading: "Update wird geladen…",
+    downloadingPercent: (p: number) => `Update wird geladen… ${p} %`,
+    restarting: "Update installiert – Prints startet neu…",
+    retry: "Erneut versuchen",
+    error: (msg: string) => `Update fehlgeschlagen: ${msg}`,
+    toast: (v: string) => `Prints ${v} ist verfügbar`,
+    toastHint: "Das Update wird geladen und Prints danach neu gestartet.",
+    notes: "Neuerungen",
+  },
 } as const;
 
 export type Messages = typeof de;

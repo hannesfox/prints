@@ -40,6 +40,10 @@ Die Builds sind noch nicht signiert:
 - **Windows:** SmartScreen → „Weitere Informationen“ → „Trotzdem ausführen“.
 - **Linux:** `chmod +x Prints_*.AppImage`.
 
+### Updates
+
+Prints sucht beim Start nach einer neuen Version und bietet sie zur Installation an; danach startet die App neu. Von Hand: *Einstellungen → Allgemein → Nach Updates suchen*. Unter Linux geht das nur mit dem AppImage; `.deb`/`.rpm` werden wie gewohnt über eine neue Paketdatei aktualisiert. Versionen vor 0.3.0 haben noch keine Update-Funktion und müssen einmal von Hand ersetzt werden.
+
 ## Tastenkürzel
 
 | Taste | Aktion |

@@ -12,6 +12,7 @@ import { LibraryOpenError } from "@/components/library/LibraryOpenError";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { ProjectDialogs } from "@/components/library/actions/ProjectDialogs";
 import { useLibraryStatus } from "@/hooks/useSettings";
+import { useUpdateCheckOnStart } from "@/hooks/useUpdateCheck";
 import { isMac } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/store/ui";
@@ -33,6 +34,7 @@ export function AppShell() {
   const { sidebarCollapsed, toggleSidebar, filter } = useUiStore();
   const { data: status } = useLibraryStatus();
   const detailOpen = useDetailStore((s) => s.projectId !== null);
+  useUpdateCheckOnStart();
 
   const hasProjects = !!status && !status.error && !!status.libraryId && status.projectCount > 0;
   let content = null;

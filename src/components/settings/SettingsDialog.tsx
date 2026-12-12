@@ -7,6 +7,7 @@ import { LibraryFolderPicker } from "./LibraryFolderPicker";
 import { SlicerSettings } from "./SlicerSettings";
 import { LibraryMaintenance } from "./LibraryMaintenance";
 import { StorageSettings } from "./StorageSettings";
+import { UpdateSettings } from "./UpdateSettings";
 import { Button } from "@/components/ui/button";
 import { useOpenLogs } from "@/hooks/useStorage";
 
@@ -39,6 +40,7 @@ export function SettingsDialog() {
           </TabsList>
           <TabsContent value="general" className="space-y-4 pt-3">
             <AppearanceSettings />
+            <UpdateSettings />
             <LogsSection />
           </TabsContent>
           <TabsContent value="library" className="space-y-4 pt-3">
