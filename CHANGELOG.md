@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen an Prints. Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [0.3.0] – 2026-12-12
+
+### Hinzugefügt
+- **Updates aus der App:** Prints sucht beim Start nach einer neuen Version und installiert sie auf Wunsch samt Neustart. Von Hand unter *Einstellungen → Allgemein → Updates*. Unter Linux nur mit dem AppImage.
+- Hinweis: Von 0.2.0 und älter muss einmal von Hand auf 0.3.0 aktualisiert werden, danach geht es aus der App.
+
 ## [0.2.0] – 2026-12-12
 
 ### Geändert
