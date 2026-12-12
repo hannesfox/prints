@@ -2,6 +2,16 @@
 
 Alle nennenswerten Änderungen an Prints. Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [0.2.0] – 2026-12-12
+
+### Geändert
+- Die App heißt jetzt **Prints** (Programmname, Fenstertitel, Texte). Einstellungen und bestehende Bibliotheken bleiben erhalten.
+- macOS: eine gemeinsame Universal-DMG für Apple Silicon und Intel, ad-hoc signiert.
+
+### Behoben
+- Bambu Studio und OrcaSlicer (macOS): Eine Datei öffnet jetzt in einem eigenen Fenster, statt dem gerade offenen Projekt hinzugefügt zu werden.
+- PrusaSlicer 3.0 (macOS): Dateien mit Umlauten im Ordner- oder Dateinamen werden wieder geladen; nicht übergebbare Sonderzeichen ergeben eine verständliche Meldung statt eines leeren Fensters. Beim Kaltstart wird länger gewartet, bis PrusaSlicer bereit ist.
+
 ## [0.1.0] – 2026-12-11
 
 ### Hinzugefügt

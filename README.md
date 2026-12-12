@@ -31,7 +31,7 @@ Die fertigen Installer gibt es unter [Releases](https://github.com/hannesfox/pri
 | System | Datei |
 |---|---|
 | Windows | `.msi` oder `-setup.exe` |
-| macOS (Apple Silicon / Intel) | `aarch64.dmg` / `x64.dmg` |
+| macOS (Apple Silicon & Intel) | `universal.dmg` |
 | Linux | `.AppImage`, `.deb` oder `.rpm` |
 
 Die Builds sind noch nicht signiert:
