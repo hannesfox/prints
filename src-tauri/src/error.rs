@@ -41,6 +41,7 @@ impl AppError {
             Self::Slicer(SlicerError::NoneAvailable) => "no_slicer",
             Self::Slicer(SlicerError::Launch { .. }) => "slicer_launch",
             Self::Slicer(SlicerError::InvalidPath(_)) => "invalid_slicer_path",
+            Self::Slicer(SlicerError::UnsupportedPathChar(_)) => "slicer_path_chars",
             Self::WorkingCopyMissing(_) => "working_copy_missing",
             Self::Reveal(_) => "reveal_failed",
             Self::Library(LibraryError::NotADirectory(_)) => "invalid_library_path",

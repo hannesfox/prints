@@ -7,6 +7,7 @@
 
 pub mod linux;
 pub mod macos;
+pub mod prusa_path;
 pub mod windows;
 
 use std::collections::BTreeMap;
@@ -21,7 +22,7 @@ use serde::{Deserialize, Serialize};
 pub enum LaunchKind {
     /// Programm direkt mit der Datei als Argument starten
     Direct,
-    /// macOS: `open -a <App.app> <Datei>`
+    /// macOS: `open -n -a <App.app> <Datei>` (eigene Instanz)
     MacOpenApp,
     /// `flatpak run <id> <Datei>`
     Flatpak,
@@ -219,6 +220,8 @@ pub enum SlicerError {
     Launch { name: String, source: io::Error },
     #[error("„{0}“ ist kein startbares Programm.")]
     InvalidPath(PathBuf),
+    #[error("PrusaSlicer kann Dateien mit dem Zeichen „{0}“ im Ordner- oder Dateinamen nicht öffnen. Benenne das Projekt bzw. die Datei um oder wähle einen anderen Slicer.")]
+    UnsupportedPathChar(char),
 }
 
 /// Welcher Slicer öffnet eine Datei? Explizit gewählt → Standard für den
@@ -270,8 +273,12 @@ const PRUSA_SINGLE_INSTANCE: &str = "--single-instance";
 pub fn command_for(slicer: &SlicerInfo, file: &Path) -> Command {
     let mut cmd = match slicer.launch {
         LaunchKind::MacOpenApp => {
+            // `-n`: immer eine eigene Instanz. Ohne `-n` reicht macOS die Datei
+            // an ein schon offenes Fenster weiter, und Bambu Studio/OrcaSlicer
+            // fügen sie dort dem gerade offenen Projekt hinzu – beim Speichern
+            // würde dann eine fremde Projektdatei verändert.
             let mut c = Command::new("open");
-            c.arg("-a").arg(&slicer.path);
+            c.arg("-n").arg("-a").arg(&slicer.path);
             c
         }
         LaunchKind::Flatpak => {
@@ -506,6 +513,7 @@ pub(crate) mod tests {
         assert_eq!(
             args(&c),
             [
+                "-n",
                 "-a",
                 "/Applications/BambuStudio.app",
                 "/lib/Benchy_2026-12-10/Benchy.3mf"
@@ -568,7 +576,10 @@ pub(crate) mod tests {
         };
         assert!(is_prusa(&custom));
         assert!(!is_prusa(&s("bambu")));
-        let c = macos::prusa_forward_command(Path::new("/A.app/Contents/MacOS/PrusaSlicer"), file);
+        let c = macos::prusa_forward_command(
+            Path::new("/A.app/Contents/MacOS/PrusaSlicer"),
+            file.as_os_str(),
+        );
         assert_eq!(args(&c), ["--single-instance", "/lib/A/Teil.stl"]);
     }
 
@@ -615,7 +626,9 @@ pub(crate) mod tests {
         };
         let file = dir.path().join("Projekt mit Leerzeichen/Benchy.3mf");
         launch(&slicer, &file).unwrap();
-        for _ in 0..50 {
+        // Großzügig warten: macOS prüft ein frisch erzeugtes Skript beim ersten
+        // Start, das kann unter Last mehrere Sekunden dauern.
+        for _ in 0..200 {
             if marker.exists() {
                 break;
             }
@@ -664,5 +677,21 @@ mod real_system {
                 s.path.display()
             );
         }
+    }
+
+    /// Startet echt einen erkannten Slicer mit einer Datei (manueller Test):
+    /// `PV_SLICER=orca PV_FILE=/pfad/Teil.3mf cargo test launch_real -- --ignored`
+    #[test]
+    #[ignore]
+    fn launch_real() {
+        let id = std::env::var("PV_SLICER").unwrap();
+        let file = std::path::PathBuf::from(std::env::var("PV_FILE").unwrap());
+        let list = super::detect(&super::RealFs);
+        let slicer = list.iter().find(|s| s.id == id).unwrap();
+        super::launch(slicer, &file).unwrap();
+        // Prusa reicht die Datei aus einem Hintergrund-Thread nach, der bis
+        // zum Programmstart wartet – so lange muss der Testprozess leben.
+        let wait = if super::is_prusa(slicer) { 30 } else { 3 };
+        std::thread::sleep(std::time::Duration::from_secs(wait));
     }
 }

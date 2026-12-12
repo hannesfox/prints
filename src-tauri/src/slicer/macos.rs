@@ -53,17 +53,21 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use super::{SlicerError, PRUSA_SINGLE_INSTANCE};
+use std::ffi::OsStr;
+
+use super::{prusa_path, SlicerError, PRUSA_SINGLE_INSTANCE};
 
 /// Wie lange auf den Prozess nach `open -a` gewartet wird.
 const START_TIMEOUT: Duration = Duration::from_secs(20);
-/// Kurze Pause nach dem Start, bevor die Datei weitergereicht wird.
-const SETTLE: Duration = Duration::from_millis(1500);
+/// Pause nach dem Start, bevor die Datei weitergereicht wird. Prusa nimmt
+/// Nachrichten erst nach dem Initialisieren an (gemessen ca. 1 s); kommt die
+/// Datei zu früh, geht sie verloren.
+const SETTLE: Duration = Duration::from_millis(3000);
 
-/// Programmdatei im Bundle (`CFBundleExecutable`, sonst „PrusaSlicer“).
-pub fn bundle_executable(app: &Path) -> PathBuf {
-    let name = Command::new("plutil")
-        .args(["-extract", "CFBundleExecutable", "raw", "-o", "-"])
+/// Eintrag aus `Contents/Info.plist` eines Bundles.
+fn bundle_string(app: &Path, key: &str) -> Option<String> {
+    Command::new("plutil")
+        .args(["-extract", key, "raw", "-o", "-"])
         .arg(app.join("Contents/Info.plist"))
         .stderr(Stdio::null())
         .output()
@@ -71,17 +75,24 @@ pub fn bundle_executable(app: &Path) -> PathBuf {
         .filter(|o| o.status.success())
         .and_then(|o| String::from_utf8(o.stdout).ok())
         .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty() && !s.contains('/'))
+        .filter(|s| !s.is_empty())
+}
+
+/// Programmdatei im Bundle (`CFBundleExecutable`, sonst „PrusaSlicer“).
+pub fn bundle_executable(app: &Path) -> PathBuf {
+    let name = bundle_string(app, "CFBundleExecutable")
+        .filter(|s| !s.contains('/'))
         .unwrap_or_else(|| "PrusaSlicer".to_string());
     app.join("Contents/MacOS").join(name)
 }
 
 /// Befehl, der die Datei an eine laufende PrusaSlicer-Instanz übergibt
-/// (bzw. eine neue startet, falls keine läuft).
-pub fn prusa_forward_command(exe: &Path, file: &Path) -> Command {
+/// (bzw. eine neue startet, falls keine läuft). `file_arg` siehe
+/// [`super::prusa_path::forward_arg`].
+pub fn prusa_forward_command(exe: &Path, file_arg: &OsStr) -> Command {
     let mut c = Command::new(exe);
     c.arg(PRUSA_SINGLE_INSTANCE)
-        .arg(file)
+        .arg(file_arg)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
@@ -107,6 +118,12 @@ pub fn launch_prusa(slicer: &SlicerInfo, file: &Path) -> Result<(), SlicerError>
     if !exe.is_file() {
         return Err(SlicerError::InvalidPath(slicer.path.clone()));
     }
+    let version = bundle_string(&slicer.path, "CFBundleShortVersionString");
+    let file_arg = if prusa_path::needs_workaround(version.as_deref()) {
+        prusa_path::forward_arg(file).map_err(SlicerError::UnsupportedPathChar)?
+    } else {
+        file.as_os_str().to_os_string()
+    };
     let app = slicer.path.clone();
     let file = file.to_path_buf();
     let name = slicer.name.clone();
@@ -126,7 +143,8 @@ pub fn launch_prusa(slicer: &SlicerInfo, file: &Path) -> Result<(), SlicerError>
             }
             std::thread::sleep(SETTLE);
         }
-        match prusa_forward_command(&exe, &file).status() {
+        // Rückgabewert ist bei Prusa 3.0 auch bei Erfolg 1 – nicht auswerten.
+        match prusa_forward_command(&exe, &file_arg).status() {
             Ok(_) => {
                 tracing::info!(slicer = %name, file = %file.display(), "Datei an PrusaSlicer übergeben")
             }
