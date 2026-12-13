@@ -13,7 +13,7 @@
 
 ## Was Prints macht
 
-Prints ist eine Bibliothek für 3D-Modelle, so ähnlich wie die Fotos-App, nur für Druckdateien.
+Prints ist eine Bibliothek für deine 3D-Druckdateien.
 
 - **Speichern und vergessen:** Speichere aus dem Slicer einfach in deinen Bibliotheksordner. Prints legt automatisch einen Projektordner `Name_JJJJ-MM-TT` an.
 - **Nichts geht verloren:** Jedes erneute Speichern wird eine neue Version. Ältere Versionen lassen sich ansehen, vergleichen, exportieren und wiederherstellen, ganz ohne Git.
@@ -28,11 +28,15 @@ Prints ist eine Bibliothek für 3D-Modelle, so ähnlich wie die Fotos-App, nur f
 
 Die fertigen Installer gibt es unter [Releases](https://github.com/hannesfox/prints/releases):
 
-| System | Datei |
-|---|---|
-| Windows | `.msi` oder `-setup.exe` |
-| macOS (Apple Silicon & Intel) | `universal.dmg` |
-| Linux | `.AppImage`, `.deb` oder `.rpm` |
+Jede Datei trägt das System im Namen:
+
+| System | Datei | Hinweis |
+|---|---|---|
+| Windows | `Prints_<Version>_Windows_x64-setup.exe` | empfohlen; alternativ `…_Windows_x64.msi` |
+| macOS (Apple Silicon & Intel) | `Prints_<Version>_macOS_universal.dmg` | |
+| Linux | `Prints_<Version>_Linux_amd64.AppImage` | empfohlen, aktualisiert sich selbst; alternativ `.deb` (Ubuntu/Debian) oder `.rpm` (Fedora) |
+
+`latest.json` und `…_macOS_universal.app.tar.gz` braucht die Update-Funktion, zum Installieren werden sie nicht benötigt.
 
 Die Builds sind noch nicht signiert:
 
