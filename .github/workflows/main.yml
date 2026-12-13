@@ -77,13 +77,16 @@ jobs:
           - name: Windows
             platform: windows-latest
             args: ''
+            asset_pattern: '[name]_[version]_Windows_[arch][setup][ext]'
           - name: macOS (Universal)
             platform: macos-latest
             args: '--target universal-apple-darwin'
             rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
+            asset_pattern: '[name]_[version]_macOS_[arch][ext]'
           - name: Linux
             platform: ubuntu-22.04
             args: ''
+            asset_pattern: '[name]_[version]_Linux_[arch][ext]'
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v7
@@ -123,10 +126,16 @@ jobs:
           releaseBody: |
             Änderungen: siehe [CHANGELOG.md](https://github.com/hannesfox/prints/blob/main/CHANGELOG.md).
 
-            **Downloads**
-            - Windows: `.msi` oder `-setup.exe`
-            - macOS (Apple Silicon & Intel): `universal.dmg`
-            - Linux: `.AppImage`, `.deb` (Ubuntu/Debian) oder `.rpm` (Fedora)
+            **Downloads – das System steht im Dateinamen**
+            - **Windows:** `Prints_…_Windows_x64-setup.exe` (alternativ `…_Windows_x64.msi`)
+            - **macOS** (Apple Silicon & Intel): `Prints_…_macOS_universal.dmg`
+            - **Linux:** `Prints_…_Linux_amd64.AppImage` (alternativ `.deb` für Ubuntu/Debian, `.rpm` für Fedora)
+
+            `latest.json` und `…_macOS_universal.app.tar.gz` sind nur für die Update-Funktion.
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
+          # System im Dateinamen; latest.json zeigt automatisch auf die umbenannten Dateien.
+          releaseAssetNamePattern: ${{ matrix.asset_pattern }}
+          # Signaturen stehen in latest.json, die .sig-Dateien selbst braucht niemand.
+          uploadUpdaterSignatures: false
