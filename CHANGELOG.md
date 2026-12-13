@@ -2,6 +2,13 @@
 
 Alle nennenswerten Änderungen an Prints. Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [0.4.0] – 2026-12-13
+
+### Geändert
+- Neues App-Icon.
+- Release-Downloads tragen das System im Namen (`…_Windows_…`, `…_macOS_…`, `…_Linux_…`); die `.sig`-Dateien werden nicht mehr mit hochgeladen.
+- Sortiermenü ohne Klammerzusätze, dadurch übersichtlicher.
+
 ## [0.3.0] – 2026-12-12
 
 ### Hinzugefügt
