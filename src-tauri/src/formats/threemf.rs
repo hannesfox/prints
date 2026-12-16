@@ -120,7 +120,9 @@ fn read_meta<R: Read + Seek>(zip: &mut ZipArchive<R>, meta: &mut BTreeMap<String
         .cloned()
     {
         if let Ok(entry) = zip.by_name(&model) {
-            model_metadata(BufReader::new(entry), meta);
+            // Kopf begrenzt lesen: ein präparierter Riesen-Text würde sonst
+            // komplett im Speicher landen.
+            model_metadata(BufReader::new(entry.take(MAX_CONFIG_BYTES)), meta);
         }
     }
     // Bambu Studio / OrcaSlicer

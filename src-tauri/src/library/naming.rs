@@ -1,5 +1,7 @@
 //! Namens-/Datumslogik und Sanitizing (CLAUDE.md 8.8).
 
+use std::path::{Component, Path};
+
 use chrono::NaiveDate;
 
 /// Maximale Länge eines Projektordnernamens in Zeichen.
@@ -21,9 +23,11 @@ pub fn sanitize(name: &str) -> String {
             c => c,
         })
         .collect();
+    // Führende Punkte/Tilden würden den Ordner verstecken bzw. für die
+    // Überwachung unsichtbar machen (siehe `formats::is_ignored_name`).
     let mut out = replaced
         .trim_end_matches(['.', ' '])
-        .trim_start()
+        .trim_start_matches(|c: char| c == '.' || c == '~' || c.is_whitespace())
         .to_string();
     if out.is_empty() {
         out = "Projekt".to_string();
@@ -33,7 +37,34 @@ pub fn sanitize(name: &str) -> String {
     if RESERVED.iter().any(|r| r.eq_ignore_ascii_case(base)) {
         out.push('_');
     }
+    // Endungen, die die Überwachung als Temp-Datei überspringt.
+    let lower = out.to_lowercase();
+    if [".tmp", ".part", ".icloud"]
+        .iter()
+        .any(|e| lower.ends_with(e))
+    {
+        out.push('_');
+    }
     out
+}
+
+/// Ist `name` genau ein gewöhnlicher Ordner-/Dateiname (kein `..`, kein
+/// Trenner, kein Laufwerk)? Schützt davor, dass Namen aus einer fremden oder
+/// manipulierten `library.db` Pfade außerhalb der Bibliothek ergeben.
+pub fn is_safe_component(name: &str) -> bool {
+    if name.is_empty() || name.contains(['/', '\0']) {
+        return false;
+    }
+    let mut parts = Path::new(name).components();
+    matches!(
+        (parts.next(), parts.next()),
+        (Some(Component::Normal(_)), None)
+    )
+}
+
+/// Relativer Pfad innerhalb eines Projekts (Teile mit `/` getrennt).
+pub fn is_safe_relative_path(path: &str) -> bool {
+    path.split('/').all(is_safe_component)
 }
 
 /// Vergleich, wie ihn macOS/Windows-Dateisysteme meist machen.
@@ -94,6 +125,62 @@ mod tests {
         assert_eq!(sanitize("  Halter"), "Halter");
         assert_eq!(sanitize("..."), "Projekt");
         assert_eq!(sanitize(""), "Projekt");
+    }
+
+    #[test]
+    fn leading_dots_and_tildes_are_removed() {
+        assert_eq!(sanitize(".versteckt"), "versteckt");
+        assert_eq!(sanitize(" ..~test"), "test");
+        assert_eq!(sanitize("~$Kopie"), "$Kopie");
+        assert_eq!(sanitize(".."), "Projekt");
+        assert_eq!(sanitize("a.b"), "a.b");
+    }
+
+    #[test]
+    fn temp_like_endings_get_suffix() {
+        assert_eq!(sanitize("Halter.tmp"), "Halter.tmp_");
+        assert_eq!(sanitize("x.PART"), "x.PART_");
+        assert_eq!(sanitize("y.icloud"), "y.icloud_");
+        assert_eq!(sanitize("tmp"), "tmp");
+    }
+
+    #[test]
+    fn sanitized_names_are_never_ignored_by_watcher() {
+        for n in [".a", "~b", "c.tmp", " .d.part", "...", "~", "e.icloud"] {
+            let s = sanitize(n);
+            assert!(!crate::formats::is_ignored_name(&s), "{n} → {s}");
+            assert!(is_safe_component(&s), "{n} → {s}");
+        }
+    }
+
+    #[test]
+    fn safe_component_rejects_traversal() {
+        assert!(is_safe_component("Benchy_2026-12-10"));
+        assert!(is_safe_component("Größe ü"));
+        assert!(is_safe_component("a..b"));
+        for bad in ["", ".", "..", "a/b", "/etc", "../x", "a\0b"] {
+            assert!(!is_safe_component(bad), "{bad:?}");
+        }
+        #[cfg(windows)]
+        for bad in ["C:", "C:x", "a\\b", "\\\\server\\share"] {
+            assert!(!is_safe_component(bad), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn safe_relative_path() {
+        assert!(is_safe_relative_path("Benchy.3mf"));
+        assert!(is_safe_relative_path("Teile/Rumpf.stl"));
+        for bad in [
+            "",
+            "../x.stl",
+            "a/../../x.stl",
+            "/abs.stl",
+            "a//b.stl",
+            "a/./b.stl",
+        ] {
+            assert!(!is_safe_relative_path(bad), "{bad:?}");
+        }
     }
 
     #[test]

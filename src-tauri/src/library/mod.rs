@@ -82,6 +82,8 @@ pub enum LibraryError {
     InvalidName,
     #[error("Verschieben in den Papierkorb fehlgeschlagen: {0}")]
     Trash(String),
+    #[error("Die Bibliothek enthält einen ungültigen Pfad („{0}“) und wird aus Sicherheitsgründen nicht geöffnet.")]
+    UnsafePath(String),
 }
 
 impl From<rusqlite::Error> for LibraryError {
@@ -185,6 +187,7 @@ impl LibraryService {
         let info = load_or_create_info(&layout)?;
         clean_tmp(&layout.tmp_dir())?;
         let db = Database::open(&layout.db_path())?;
+        check_stored_paths(&db)?;
         let store = ObjectStore::from_layout(&layout);
 
         tracing::info!(root = %root.display(), library_id = %info.library_id, "Bibliothek geöffnet");
@@ -199,6 +202,14 @@ impl LibraryService {
             suppress: Arc::new(SuppressList::default()),
             ops_lock: Mutex::new(()),
         })
+    }
+
+    /// Projektordner als absoluter Pfad – nur für sichere Ordnernamen.
+    pub(crate) fn safe_project_dir(&self, folder: &str) -> Result<PathBuf, LibraryError> {
+        if !naming::is_safe_component(folder) {
+            return Err(LibraryError::UnsafePath(folder.into()));
+        }
+        Ok(self.root().join(folder))
     }
 
     pub fn layout(&self) -> &LibraryLayout {
@@ -410,6 +421,38 @@ fn load_or_create_info(layout: &LibraryLayout) -> Result<LibraryInfo, LibraryErr
 
 /// Löscht alles in `tmp/` – dort liegen nur Zwischenstände abgebrochener Vorgänge
 /// und Vorschaukopien, nie Nutzerdaten.
+/// Alle in der DB gespeicherten Pfade müssen innerhalb der Bibliothek bleiben.
+/// Die DB liegt im (portablen, evtl. fremden) Bibliotheksordner – ein
+/// präpariertes `folder_name = "../.."` dürfte sonst z. B. beim Löschen
+/// einen Ordner außerhalb treffen.
+fn check_stored_paths(db: &Database) -> Result<(), LibraryError> {
+    let conn = db.conn()?;
+    let check = |sql: &str, ok: fn(&str) -> bool| -> Result<(), LibraryError> {
+        let mut stmt = conn.prepare(sql).map_err(DbError::from)?;
+        let names = stmt
+            .query_map([], |r| r.get::<_, String>(0))
+            .map_err(DbError::from)?;
+        for name in names {
+            let name = name.map_err(DbError::from)?;
+            if !ok(&name) {
+                tracing::error!(%name, "Ungültiger Pfad in library.db");
+                return Err(LibraryError::UnsafePath(name));
+            }
+        }
+        Ok(())
+    };
+    check(
+        "SELECT folder_name FROM projects",
+        naming::is_safe_component,
+    )?;
+    check(
+        "SELECT folder_name FROM ignored_folders",
+        naming::is_safe_component,
+    )?;
+    check("SELECT file_name FROM files", naming::is_safe_relative_path)?;
+    Ok(())
+}
+
 fn clean_tmp(tmp: &Path) -> Result<(), LibraryError> {
     for entry in fs::read_dir(tmp).map_err(io_err(tmp))? {
         let entry = entry.map_err(io_err(tmp))?;
@@ -465,6 +508,69 @@ mod tests {
             .clone();
         let again = LibraryService::open(dir.path()).unwrap();
         assert_eq!(again.info().library_id, id);
+    }
+
+    #[test]
+    fn manipulated_db_paths_are_rejected() {
+        let outside = tempfile::tempdir().unwrap();
+        let victim = outside.path().join("victim");
+        fs::create_dir_all(&victim).unwrap();
+        let lib_dir = outside.path().join("lib");
+        fs::create_dir_all(&lib_dir).unwrap();
+
+        // Projekt mit „../victim“ → Öffnen verweigert.
+        {
+            let lib = LibraryService::open(&lib_dir).unwrap();
+            queries::insert_project(
+                &lib.db().conn().unwrap(),
+                "x",
+                "../victim",
+                "2026-12-10T10:00:00Z",
+            )
+            .unwrap();
+        }
+        let err = LibraryService::open(&lib_dir).err().unwrap();
+        assert!(
+            matches!(err, LibraryError::UnsafePath(ref p) if p == "../victim"),
+            "{err}"
+        );
+
+        // Auch wenn der Eintrag erst nach dem Öffnen entsteht: Löschen und
+        // Umbenennen fassen den Ordner außerhalb nicht an.
+        fs::remove_dir_all(lib_dir.join(".printvault")).unwrap();
+        let lib = LibraryService::open(&lib_dir).unwrap();
+        let id = queries::insert_project(
+            &lib.db().conn().unwrap(),
+            "x",
+            "../victim",
+            "2026-12-10T10:00:00Z",
+        )
+        .unwrap();
+        assert!(matches!(
+            lib.rename_project(&id, "neu"),
+            Err(LibraryError::UnsafePath(_))
+        ));
+        assert!(matches!(
+            lib.delete_project(&id, manage::DeleteMode::MoveToTrash),
+            Err(LibraryError::UnsafePath(_))
+        ));
+        assert!(victim.is_dir());
+    }
+
+    #[test]
+    fn manipulated_file_name_is_rejected() {
+        let dir = tempfile::tempdir().unwrap();
+        {
+            let lib = LibraryService::open(dir.path()).unwrap();
+            let conn = lib.db().conn().unwrap();
+            let pid = queries::insert_project(&conn, "x", "x", "2026-12-10T10:00:00Z").unwrap();
+            queries::insert_file(&conn, &pid, "../../evil.stl", crate::formats::FileKind::Stl)
+                .unwrap();
+        }
+        assert!(matches!(
+            LibraryService::open(dir.path()),
+            Err(LibraryError::UnsafePath(_))
+        ));
     }
 
     #[test]

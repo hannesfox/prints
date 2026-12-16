@@ -1,10 +1,16 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { error as logError } from "@tauri-apps/plugin-log";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import App from "./App";
 import "./styles/globals.css";
+
+// Von der Content-Security-Policy blockierte Inhalte im App-Log festhalten.
+document.addEventListener("securitypolicyviolation", (e) => {
+  void logError(`CSP blockiert: ${e.effectiveDirective} ${e.blockedURI || "(inline)"}`);
+});
 
 const queryClient = new QueryClient({
   defaultOptions: {

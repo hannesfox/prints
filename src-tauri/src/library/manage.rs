@@ -105,7 +105,7 @@ impl LibraryService {
             c != own && taken.contains(&c)
         });
         let root = self.root();
-        let old_path = root.join(&old_folder);
+        let old_path = self.safe_project_dir(&old_folder)?;
         if new_folder != old_folder && old_path.is_dir() {
             let new_path = root.join(&new_folder);
             self.suppress_tree(&old_path, &new_path);
@@ -164,7 +164,7 @@ impl LibraryService {
             )
             .optional()?
             .ok_or_else(|| LibraryError::ProjectNotFound(id.into()))?;
-        let path = self.root().join(&folder);
+        let path = self.safe_project_dir(&folder)?;
 
         if mode == DeleteMode::MoveToTrash && path.exists() {
             self.suppress_tree(&path, &path);

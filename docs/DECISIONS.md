@@ -151,3 +151,13 @@ Kurz und datiert. Abweichungen von CLAUDE.md und nicht dort geregelte Entscheidu
 - **Plattformen:** macOS ersetzt das `.app`-Bundle (Universal-`.app.tar.gz`), Windows startet den Installer im Modus `passive` (Fortschritt sichtbar, keine Rückfragen; die App wird dabei beendet), Linux nur als AppImage. `.deb`/`.rpm` kann der Updater nicht aktualisieren.
 - **Getestet (macOS, lokal):** Release-Build 0.2.99 mit Test-Identifier gegen einen lokalen Server mit signierter 0.3.0 – Update wird erkannt, geladen, installiert und die App startet als 0.3.0 neu.
 
+
+## 2026-12-16 – Sicherheitsprüfung und Härtung
+
+- **3MF-Geometrie begrenzt** (`formats::threemf_mesh`): höchstens 100 Mio. gelesene Punkte + Dreiecke, 40 Mio. ausgegebene Dreiecke und 200.000 platzierte Objekte je Datei. Ohne Grenze konnte eine präparierte Datei mit vielfach verschachtelten Komponenten („Komponenten-Bombe“) beim automatischen Rendern des Vorschaubilds den Speicher füllen und die App bei jedem Start abstürzen lassen. Jetzt gibt es einen Fehler „Modell zu groß“, das Rendern wird als fehlgeschlagen markiert. Dreiecke mit ungültigen Indizes werden als Ganzes verworfen (vorher verrutschten die folgenden Dreiecke).
+- **3MF-Metadaten:** Der Kopf von `3D/3dmodel.model` wird nur bis 20 MB gelesen.
+- **Pfade aus `library.db` werden geprüft** (`naming::is_safe_component` / `is_safe_relative_path`): beim Öffnen der Bibliothek und direkt vor Löschen/Umbenennen. Die DB liegt in der portablen Bibliothek und kann von außen stammen; ein Eintrag wie `../..` hätte sonst Ordner außerhalb der Bibliothek treffen können. Enthält die DB so einen Pfad, wird die Bibliothek nicht geöffnet (Fehlercode `unsafe_path`).
+- **Ordnernamen beim Umbenennen:** führende Punkte/Tilden werden entfernt, Endungen `.tmp`/`.part`/`.icloud` bekommen ein `_`. Sonst wäre der Ordner versteckt bzw. von der Überwachung ignoriert worden.
+- **Content-Security-Policy** in `tauri.conf.json` (vorher `null`): nur eigene Skripte (+ `wasm-unsafe-eval` für occt-import-js), Bilder nur aus App, Asset-Protokoll, `blob:` und `data:`, Verbindungen nur zu IPC; keine Frames, Objekte und Formulare. `devCsp` erlaubt zusätzlich den Vite-Dev-Server samt HMR. Verstöße landen im App-Log („CSP blockiert: …“).
+- **Abhängigkeiten:** `pnpm audit --prod` und `cargo audit` ohne bekannte Schwachstellen (nur Hinweise „unmaintained“ für `chrono` und die Linux-Abhängigkeiten `zbus_names`/`zvariant`, ohne Alternative).
+- **Getestet (macOS, lokal):** Debug-Build mit Test-Identifier; STL, STEP und 3MF ohne eingebettetes Bild bekommen unter der CSP gerenderte Vorschaubilder (IPC, Worker, WebAssembly, Asset-Protokoll funktionieren), eine präparierte „Komponenten-Bombe“ wird als fehlgeschlagen markiert, ohne dass die App abstürzt.

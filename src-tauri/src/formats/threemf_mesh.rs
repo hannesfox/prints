@@ -20,6 +20,28 @@ const DEFAULT_MODEL: &str = "3D/3dmodel.model";
 const MAX_DEPTH: usize = 16;
 const MAX_CONFIG_BYTES: u64 = 20 * 1024 * 1024;
 
+/// Obergrenzen gegen präparierte Dateien („Komponenten-Bombe“: jedes Objekt
+/// verweist vielfach auf das nächste → exponentiell viele Dreiecke).
+#[derive(Debug, Clone, Copy)]
+struct Limits {
+    /// Gelesene Punkte + Dreiecke über alle Modelldateien zusammen
+    parsed_elements: usize,
+    /// Ausgegebene Dreiecke über alle Netze zusammen
+    output_triangles: usize,
+    /// Platzierte Objekte (Build-Einträge + Komponenten)
+    instances: usize,
+}
+
+const LIMITS: Limits = Limits {
+    parsed_elements: 100_000_000,
+    output_triangles: 40_000_000,
+    instances: 200_000,
+};
+
+fn too_large(what: &str) -> io::Error {
+    io::Error::other(format!("Modell zu groß ({what})"))
+}
+
 /// Ein Netz je Build-Eintrag (alle Komponenten zusammengeführt).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct MeshOut {
@@ -230,7 +252,8 @@ pub fn parse_color(s: &str) -> Option<[f32; 3]> {
 }
 
 /// Liest eine Modelldatei gestreamt (Punkte und Dreiecke direkt in Vektoren).
-fn parse_model(read: impl BufRead) -> io::Result<ModelFile> {
+/// `budget`: wie viele Punkte + Dreiecke noch gelesen werden dürfen.
+fn parse_model(read: impl BufRead, budget: &mut usize) -> io::Result<ModelFile> {
     let mut reader = Reader::from_reader(read);
     let mut buf = Vec::new();
     let mut model = ModelFile::default();
@@ -257,6 +280,7 @@ fn parse_model(read: impl BufRead) -> io::Result<ModelFile> {
                                 };
                                 p[slot] = a.value.trim().parse().unwrap_or(0.);
                             }
+                            *budget = budget.checked_sub(1).ok_or_else(|| too_large("Punkte"))?;
                             o.positions.extend(p);
                         }
                     }
@@ -273,6 +297,8 @@ fn parse_model(read: impl BufRead) -> io::Result<ModelFile> {
                                 v[slot] = a.value.trim().parse().unwrap_or(u32::MAX);
                             }
                             if !v.contains(&u32::MAX) {
+                                *budget =
+                                    budget.checked_sub(1).ok_or_else(|| too_large("Dreiecke"))?;
                                 o.indices.extend(v);
                             }
                         }
@@ -388,6 +414,12 @@ fn root_model_path<R: Read + Seek>(zip: &mut ZipArchive<R>) -> String {
 struct Loader<R: Read + Seek> {
     zip: ZipArchive<R>,
     files: HashMap<String, ModelFile>,
+    limits: Limits,
+    /// Noch erlaubte Punkte + Dreiecke beim Lesen
+    parse_budget: usize,
+    /// Bisher ausgegebene Dreiecke / platzierte Objekte
+    triangles: usize,
+    instances: usize,
 }
 
 impl<R: Read + Seek> Loader<R> {
@@ -396,7 +428,10 @@ impl<R: Read + Seek> Loader<R> {
             return Ok(());
         }
         let model = match self.zip.by_name(path) {
-            Ok(entry) => parse_model(BufReader::with_capacity(256 * 1024, entry))?,
+            Ok(entry) => parse_model(
+                BufReader::with_capacity(256 * 1024, entry),
+                &mut self.parse_budget,
+            )?,
             Err(_) => ModelFile::default(), // fehlende Teildatei → leer
         };
         self.files.insert(path.to_string(), model);
@@ -415,6 +450,10 @@ impl<R: Read + Seek> Loader<R> {
         if depth > MAX_DEPTH {
             return Ok(());
         }
+        self.instances += 1;
+        if self.instances > self.limits.instances {
+            return Err(too_large("zu viele Objekte"));
+        }
         self.load(path)?;
         let file = &self.files[path];
         let Some(obj) = file.objects.get(object_id) else {
@@ -426,6 +465,10 @@ impl<R: Read + Seek> Loader<R> {
             }
         }
         if !obj.positions.is_empty() {
+            self.triangles += obj.indices.len() / 3;
+            if self.triangles > self.limits.output_triangles {
+                return Err(too_large("zu viele Dreiecke"));
+            }
             let base = (out.positions.len() / 3) as u32;
             let count = (obj.positions.len() / 3) as u32;
             out.positions.reserve(obj.positions.len());
@@ -433,11 +476,13 @@ impl<R: Read + Seek> Loader<R> {
                 out.positions.extend(transform.apply([p[0], p[1], p[2]]));
             }
             out.indices.reserve(obj.indices.len());
-            out.indices
-                .extend(obj.indices.iter().filter(|&&i| i < count).map(|i| i + base));
-            // Dreiecke mit ungültigen Indizes verwerfen (Länge bleibt Vielfaches von 3).
-            let rem = out.indices.len() % 3;
-            out.indices.truncate(out.indices.len() - rem);
+            // Dreiecke mit ungültigen Indizes ganz verwerfen (nicht einzelne
+            // Indizes, sonst verrutschen alle folgenden Dreiecke).
+            for t in obj.indices.as_chunks::<3>().0 {
+                if t.iter().all(|&i| i < count) {
+                    out.indices.extend(t.iter().map(|i| i + base));
+                }
+            }
         }
         let components: Vec<(String, String, Transform)> = obj
             .components
@@ -563,10 +608,13 @@ fn read_small<R: Read + Seek>(zip: &mut ZipArchive<R>, name: &str) -> Option<Vec
 /// Alle Build-Einträge als Netze.
 pub fn extract(path: &Path) -> io::Result<Vec<MeshOut>> {
     let zip = ZipArchive::new(BufReader::new(File::open(path)?)).map_err(io::Error::other)?;
-    extract_from(zip)
+    extract_from(zip, LIMITS)
 }
 
-fn extract_from<R: Read + Seek>(mut zip: ZipArchive<R>) -> io::Result<Vec<MeshOut>> {
+fn extract_from<R: Read + Seek>(
+    mut zip: ZipArchive<R>,
+    limits: Limits,
+) -> io::Result<Vec<MeshOut>> {
     let root = root_model_path(&mut zip);
     let settings = read_small(&mut zip, "Metadata/model_settings.config")
         .map(|x| model_settings(&x))
@@ -578,6 +626,10 @@ fn extract_from<R: Read + Seek>(mut zip: ZipArchive<R>) -> io::Result<Vec<MeshOu
     let mut loader = Loader {
         zip,
         files: HashMap::new(),
+        limits,
+        parse_budget: limits.parsed_elements,
+        triangles: 0,
+        instances: 0,
     };
     loader.load(&root)?;
     let items: Vec<(String, String, Transform)> = loader.files[&root]
@@ -687,6 +739,90 @@ mod tests {
         assert_eq!(m.indices, vec![0, 1, 2]);
         assert_eq!(m.color, Some([0., 0., 1.]));
         assert_eq!(m.plate, None);
+    }
+
+    fn model_with(resources: &str, build: &str) -> String {
+        format!(
+            r#"<?xml version="1.0"?>
+<model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+ <resources>{resources}</resources>
+ <build>{build}</build>
+</model>"#
+        )
+    }
+
+    fn zip_with_model(dir: &Path, model: &str) -> ZipArchive<File> {
+        let p = dir.join("m.3mf");
+        write_zip(&p, &[("3D/3dmodel.model", model.as_bytes())]);
+        ZipArchive::new(File::open(&p).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn component_bomb_is_rejected_quickly() {
+        // Objekt n verweist 10-mal auf Objekt n-1 → 10^10 Dreiecke ohne Grenze.
+        let mut res = format!(r#"<object id="1" type="model">{TRI}</object>"#);
+        for id in 2..=11 {
+            let comps = format!(r#"<component objectid="{}"/>"#, id - 1).repeat(10);
+            res.push_str(&format!(
+                r#"<object id="{id}" type="model"><components>{comps}</components></object>"#
+            ));
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("bomb.3mf");
+        let model = model_with(&res, r#"<item objectid="11"/>"#);
+        write_zip(&p, &[("3D/3dmodel.model", model.as_bytes())]);
+        let started = std::time::Instant::now();
+        let err = extract(&p).unwrap_err();
+        assert!(err.to_string().contains("zu groß"), "{err}");
+        assert!(started.elapsed() < std::time::Duration::from_secs(10));
+    }
+
+    #[test]
+    fn output_triangle_limit_applies_across_items() {
+        let dir = tempfile::tempdir().unwrap();
+        let res = format!(r#"<object id="1" type="model">{TRI}</object>"#);
+        let zip = zip_with_model(
+            dir.path(),
+            &model_with(&res, &r#"<item objectid="1"/>"#.repeat(4)),
+        );
+        let limits = Limits {
+            output_triangles: 3,
+            ..LIMITS
+        };
+        assert!(extract_from(zip, limits).is_err());
+        let zip = zip_with_model(
+            dir.path(),
+            &model_with(&res, &r#"<item objectid="1"/>"#.repeat(3)),
+        );
+        assert_eq!(extract_from(zip, limits).unwrap().len(), 3);
+    }
+
+    #[test]
+    fn parse_limit_stops_huge_model_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let res = format!(r#"<object id="1" type="model">{TRI}</object>"#);
+        let model = model_with(&res, r#"<item objectid="1"/>"#);
+        // TRI: 3 Punkte + 1 Dreieck = 4 Elemente
+        let small = Limits {
+            parsed_elements: 3,
+            ..LIMITS
+        };
+        assert!(extract_from(zip_with_model(dir.path(), &model), small).is_err());
+        let exact = Limits {
+            parsed_elements: 4,
+            ..LIMITS
+        };
+        assert!(extract_from(zip_with_model(dir.path(), &model), exact).is_ok());
+    }
+
+    #[test]
+    fn invalid_triangle_is_dropped_without_shifting_others() {
+        let dir = tempfile::tempdir().unwrap();
+        let mesh = r#"<mesh><vertices><vertex x="0" y="0" z="0"/><vertex x="1" y="0" z="0"/><vertex x="0" y="1" z="0"/></vertices><triangles><triangle v1="0" v2="1" v3="2"/><triangle v1="0" v2="1" v3="9"/><triangle v1="2" v2="1" v3="0"/></triangles></mesh>"#;
+        let res = format!(r#"<object id="1" type="model">{mesh}</object>"#);
+        let zip = zip_with_model(dir.path(), &model_with(&res, r#"<item objectid="1"/>"#));
+        let meshes = extract_from(zip, LIMITS).unwrap();
+        assert_eq!(meshes[0].indices, vec![0, 1, 2, 2, 1, 0]);
     }
 
     #[test]

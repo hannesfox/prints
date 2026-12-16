@@ -67,6 +67,7 @@ impl AppError {
             Self::Library(LibraryError::InvalidThumbnail) => "invalid_thumbnail",
             Self::Library(LibraryError::InvalidName) => "invalid_name",
             Self::Library(LibraryError::Trash(_)) => "trash_failed",
+            Self::Library(LibraryError::UnsafePath(_)) => "unsafe_path",
             Self::Config(_) => "settings",
             Self::Internal(_) => "internal",
         }
