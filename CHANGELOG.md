@@ -2,6 +2,23 @@
 
 Alle nennenswerten Änderungen an Prints. Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [0.5.0] – 2026-12-16
+
+### Hinzugefügt
+- **Drag & Drop:** Dateien oder ganze Ordner aufs Fenster ziehen legt Projekte an (die Originale bleiben, wo sie sind). In der Detailansicht landen sie im geöffneten Projekt, gleicher Name wird zur neuen Version.
+- **Intelligente Alben:** Suche und Filter als Album in der Seitenleiste sichern, umbenennen, aktualisieren, löschen.
+- **Duplikate:** eigene Ansicht mit Dateien identischen Inhalts.
+- **Menüleisten-/Tray-Symbol** mit „Zuletzt hinzugefügt“. Fenster schließen lässt Prints im Hintergrund weiterlaufen (abschaltbar unter *Einstellungen → Allgemein*).
+- **Sicherung:** ganze Bibliothek samt Verlauf als ZIP in einen frei wählbaren Ordner (*Einstellungen → Bibliothek*).
+- **12 Sprachen:** Deutsch, Englisch, Bosnisch, Tschechisch, Spanisch, Französisch, Italienisch, Ungarisch, Polnisch, Portugiesisch, Chinesisch, Japanisch – wählbar unter *Einstellungen → Allgemein*.
+- **Was ist neu:** Nach einem Update zeigt Prints einmal eine kurze Übersicht der Neuerungen.
+
+### Geändert
+- Bibliotheken bekommen eine neue Datenbanktabelle (intelligente Alben). Prints 0.4.0 und älter kann eine damit geöffnete Bibliothek nicht mehr öffnen.
+
+### Sicherheit
+- Grenzen für sehr große oder manipulierte 3MF-Dateien, Prüfung gespeicherter Pfade beim Öffnen der Bibliothek, Content-Security-Policy für die Oberfläche.
+
 ## [0.4.0] – 2026-12-13
 
 ### Geändert
