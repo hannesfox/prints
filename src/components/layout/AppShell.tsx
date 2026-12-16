@@ -12,11 +12,16 @@ import { LibraryOpenError } from "@/components/library/LibraryOpenError";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { ProjectDialogs } from "@/components/library/actions/ProjectDialogs";
 import { useLibraryStatus } from "@/hooks/useSettings";
+import { DuplicatesView } from "@/components/duplicates/DuplicatesView";
+import { DropOverlay } from "@/components/library/DropOverlay";
+import { useFileDrop } from "@/hooks/useFileDrop";
+import { useActiveAlbum } from "@/hooks/useSmartAlbums";
+import { useProject } from "@/hooks/useDetail";
 import { useUpdateCheckOnStart } from "@/hooks/useUpdateCheck";
 import { isMac } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/store/ui";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 import { lazy, Suspense } from "react";
 import { useDetailStore } from "@/store/detail";
 import { Sidebar } from "./Sidebar";
@@ -31,15 +36,24 @@ const FILTER_TITLES = {
 } as const;
 
 export function AppShell() {
-  const { sidebarCollapsed, toggleSidebar, filter } = useUiStore();
+  const { sidebarCollapsed, toggleSidebar, filter, view } = useUiStore();
   const { data: status } = useLibraryStatus();
-  const detailOpen = useDetailStore((s) => s.projectId !== null);
+  const detailProjectId = useDetailStore((s) => s.projectId);
+  const detailOpen = detailProjectId !== null;
+  const { data: detailProject } = useProject(detailProjectId);
+  const activeAlbum = useActiveAlbum();
   useUpdateCheckOnStart();
 
-  const hasProjects = !!status && !status.error && !!status.libraryId && status.projectCount > 0;
+  const libraryOpen = !!status && !status.error && !!status.libraryId;
+  const dragging = useFileDrop(libraryOpen);
+  const showDuplicates = view === "duplicates";
+  const hasProjects = libraryOpen && status.projectCount > 0;
+  const title = showDuplicates ? t.duplicates.title : (activeAlbum?.name ?? FILTER_TITLES[filter]);
   let content = null;
   if (status?.error || (status && !status.libraryId)) {
     content = <LibraryOpenError message={status.error ?? t.library.openError} />;
+  } else if (showDuplicates) {
+    content = <DuplicatesView />;
   } else if (status && status.projectCount > 0) {
     content = <LibraryGrid />;
   } else if (status) {
@@ -63,9 +77,9 @@ export function AppShell() {
             </Button>
           )}
           <h1 data-tauri-drag-region className="shrink-0 text-sm font-semibold">
-            {FILTER_TITLES[filter]}
+            {title}
           </h1>
-          {hasProjects && (
+          {hasProjects && !showDuplicates && (
             <>
               <div data-tauri-drag-region className="flex flex-1 justify-center px-4">
                 <SearchBar />
@@ -78,7 +92,7 @@ export function AppShell() {
             </>
           )}
         </header>
-        {hasProjects && <FilterBar />}
+        {hasProjects && !showDuplicates && <FilterBar />}
         <div className="min-h-0 flex-1 overflow-hidden">{content}</div>
         {/* Raster bleibt darunter erhalten (Scrollposition) */}
         {detailOpen && (
@@ -88,6 +102,7 @@ export function AppShell() {
             </Suspense>
           </div>
         )}
+        {dragging && <DropOverlay projectName={detailOpen ? (detailProject?.name ?? null) : null} />}
       </main>
       <SettingsDialog />
       <ProjectDialogs />

@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { DatePreset } from "@/lib/dateRange";
 import { useSearchStore } from "@/store/search";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 import { chipClass } from "./chip";
 
 const PRESETS: DatePreset[] = ["all", "today", "7d", "30d", "year", "custom"];

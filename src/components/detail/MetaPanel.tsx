@@ -1,7 +1,7 @@
 import { useVersionMeta } from "@/hooks/useDetail";
 import { formatBytes } from "@/lib/format";
 import { metaRows } from "@/lib/meta";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 export function MetaPanel({ versionId, size }: { versionId: string | null; size: number | null }) {
   const { data: meta } = useVersionMeta(versionId);

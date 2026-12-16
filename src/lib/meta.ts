@@ -1,5 +1,5 @@
 // Anzeige der normalisierten Metadaten (Schlüssel aus dem Backend, siehe formats/*).
-import { t } from "@/i18n/de";
+import { numberLocale, t } from "@/i18n";
 import { formatPrintTime } from "./format";
 
 export interface MetaRow {
@@ -25,7 +25,7 @@ const ORDER = [
 ] as const;
 
 const num = (v: number, digits = 0) =>
-  v.toLocaleString("de-DE", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  v.toLocaleString(numberLocale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 const labels = t.meta as Record<string, string>;
 

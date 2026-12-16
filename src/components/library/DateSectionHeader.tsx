@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 export function DateSectionHeader({ label, count, sticky }: { label: string; count: number; sticky: boolean }) {
   return (

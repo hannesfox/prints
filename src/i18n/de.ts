@@ -1,4 +1,4 @@
-// Alle UI-Texte. Weitere Sprachen später als gleich aufgebaute Dateien.
+// Alle UI-Texte (Deutsch). Andere Sprachen haben dieselbe Struktur (`Messages`), siehe `index.ts`.
 export const de = {
   app: {
     name: "Prints",
@@ -172,6 +172,7 @@ export const de = {
       `Version ${n} wird in ${name} geöffnet – Änderungen daran werden nicht versioniert.`,
     versionHint: "Öffnet eine Kopie. Änderungen daran werden nicht versioniert.",
     reveal: (fm: string) => `Im ${fm} zeigen`,
+    fileManager: { mac: "Finder", windows: "Explorer", linux: "Dateimanager" },
     title: "Slicer",
     detected: "Automatisch erkannt",
     custom: "Eigener Slicer",
@@ -234,6 +235,70 @@ export const de = {
     collapse: "Seitenleiste einklappen",
     expand: "Seitenleiste ausklappen",
     filterKind: (kind: string) => `Nur ${kind}-Dateien zeigen`,
+    duplicates: "Duplikate",
+    smartAlbums: "Intelligente Alben",
+  },
+  albums: {
+    saveCurrent: "Als intelligentes Album sichern…",
+    add: "Intelligentes Album anlegen",
+    createTitle: "Intelligentes Album anlegen",
+    createHint:
+      "Das Album zeigt immer alle Projekte, die zur aktuellen Suche und den Filtern passen – auch solche, die später dazukommen.",
+    name: "Name",
+    namePlaceholder: "z. B. PETG-Teile",
+    create: "Anlegen",
+    created: (name: string) => `Album „${name}“ angelegt`,
+    rename: "Umbenennen…",
+    renameTitle: "Album umbenennen",
+    save: "Speichern",
+    updateQuery: "Mit aktuellen Filtern überschreiben",
+    updated: (name: string) => `Album „${name}“ aktualisiert`,
+    delete: "Löschen…",
+    deleteTitle: (name: string) => `Album „${name}“ löschen?`,
+    deleteText: "Nur das Album wird gelöscht – die Projekte bleiben unverändert.",
+    deleteConfirm: "Löschen",
+    deleted: (name: string) => `Album „${name}“ gelöscht`,
+    empty: "Suche oder filtere und sichere das Ergebnis als Album.",
+    actions: (name: string) => `Aktionen für ${name}`,
+    noFilters: "Setze zuerst eine Suche oder einen Filter.",
+  },
+  duplicates: {
+    title: "Duplikate",
+    loading: "Suche nach Duplikaten…",
+    none: "Keine Duplikate gefunden",
+    noneHint: "In deiner Bibliothek haben keine zwei Dateien denselben Inhalt.",
+    summary: (groups: number, size: string) =>
+      `${groups} ${groups === 1 ? "Gruppe" : "Gruppen"} identischer Dateien · ${size} doppelt belegt`,
+    group: (n: number, size: string) => `${n} identische Dateien · je ${size}`,
+    hint: "Diese Dateien haben exakt denselben Inhalt. Im Verlauf ist er nur einmal gespeichert – doppelt sind die Dateien in den Projektordnern.",
+    open: (name: string) => `${name} öffnen`,
+  },
+  drop: {
+    overlay: "Loslassen, um neue Projekte anzulegen",
+    overlayProject: (name: string) => `Loslassen, um zu „${name}“ hinzuzufügen`,
+    overlayHint: "3MF, STL und STEP – auch ganze Ordner. Die Originale bleiben, wo sie sind.",
+    running: "Dateien werden übernommen…",
+    newProjects: (n: number) => (n === 1 ? "1 neues Projekt" : `${n} neue Projekte`),
+    filesAdded: (n: number) => (n === 1 ? "1 Datei hinzugefügt" : `${n} Dateien hinzugefügt`),
+    newVersions: (n: number) => (n === 1 ? "1 neue Version" : `${n} neue Versionen`),
+    unchanged: (n: number) => `${n} unverändert`,
+    skipped: (n: number) =>
+      n === 1 ? "1 Element übersprungen (keine 3D-Datei)" : `${n} Elemente übersprungen (keine 3D-Dateien)`,
+    errors: (n: number) => (n === 1 ? "1 Datei konnte nicht übernommen werden" : `${n} Dateien konnten nicht übernommen werden`),
+    nothing: "Keine 3MF-, STL- oder STEP-Dateien gefunden",
+  },
+  backup: {
+    title: "Sicherung",
+    text: "Speichert die gesamte Bibliothek – alle Projekte samt Versionsverlauf – als ZIP-Datei in einem Ordner deiner Wahl.",
+    create: "Sicherung erstellen…",
+    dialogTitle: "Ordner für die Sicherung wählen",
+    running: (p: number) => `Sicherung läuft… ${p} %`,
+    done: (size: string) => `Sicherung gespeichert (${size})`,
+    last: (date: string) => `Letzte Sicherung: ${date}`,
+    never: "Noch keine Sicherung erstellt",
+    restoreHint:
+      "Wiederherstellen: ZIP-Datei entpacken und den entpackten Ordner unter „Bibliotheksordner“ wählen.",
+    failed: (msg: string) => `Sicherung fehlgeschlagen: ${msg}`,
   },
   library: {
     emptyTitle: "Noch keine Projekte",
@@ -252,6 +317,8 @@ export const de = {
     loadingPreview: "Vorschau wird geladen",
     loadError: "Die Projekte konnten nicht geladen werden.",
     chooseOther: "Anderen Ordner wählen…",
+    /** date-fns-Format für das Datum unter den Kacheln */
+    tileDateFormat: "d. MMM yyyy",
   },
   settings: {
     title: "Einstellungen",
@@ -268,6 +335,13 @@ export const de = {
     libraryId: "Bibliotheks-ID",
     projects: "Projekte",
     folderChanged: "Bibliotheksordner geändert",
+    language: "Sprache",
+    languageSystem: "Systemsprache",
+    languageHint: "Die Oberfläche wird dafür neu geladen.",
+    closeToTray: "Beim Schließen im Hintergrund weiterlaufen",
+    closeToTrayHint: (place: string) =>
+      `Prints bleibt als Symbol in der ${place} und versioniert gespeicherte Dateien weiter. Beenden über das Symbol.`,
+    trayPlace: { mac: "Menüleiste", windows: "Taskleiste", linux: "Systemleiste" },
   },
   theme: {
     toggle: "Hell/Dunkel umschalten",
@@ -351,9 +425,11 @@ export const de = {
     toastHint: "Das Update wird geladen und Prints danach neu gestartet.",
     notes: "Neuerungen",
   },
-} as const;
+  /** Fehlercodes des Backends → Text. Deutsch: Backend-Text direkt verwenden. */
+  errors: {} as Record<string, string>,
+  /** Gespeicherte Versionsnachrichten (immer deutsch in der DB) → Anzeige */
+  versionMessages: {} as Record<string, string>,
+  restoredFromMessage: (n: number) => `Wiederhergestellt aus Version ${n}`,
+};
 
 export type Messages = typeof de;
-
-/** Aktive Sprache. */
-export const t: Messages = de;

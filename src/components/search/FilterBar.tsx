@@ -2,7 +2,7 @@ import { Heart, X } from "lucide-react";
 import { useFacets } from "@/hooks/useAnnotations";
 import { hasActiveFilters, useSearchStore } from "@/store/search";
 import { useUiStore } from "@/store/ui";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 import { chipClass } from "./chip";
 import { DateFilter } from "./DateFilter";
 import { MultiFilter } from "./MultiFilter";

@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Search, X } from "lucide-react";
 import { useDetailStore } from "@/store/detail";
 import { useSearchStore } from "@/store/search";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 /** Suchfeld; Cmd/Strg+F fokussiert, Esc leert. */
 export function SearchBar() {

@@ -10,7 +10,7 @@ import { canHover } from "./hover";
 import { ProjectContextMenu } from "./ProjectContextMenu";
 
 const HoverPreview = lazy(() => import("./HoverPreview").then((m) => ({ default: m.HoverPreview })));
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 interface Props {
   project: ProjectSummary;

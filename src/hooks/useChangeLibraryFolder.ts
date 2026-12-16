@@ -2,7 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import * as api from "@/api/commands";
 import { useImportStore } from "@/store/import";
 import { useUiStore } from "@/store/ui";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 import { pickFolder } from "./usePickFolder";
 import { useLibraryStatus } from "./useSettings";
 

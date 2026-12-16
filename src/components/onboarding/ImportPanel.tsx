@@ -4,7 +4,7 @@ import { Switch } from "@/components/ui/switch";
 import type { ImportPreview } from "@/api/types";
 import { useSettings, useUpdateSettings } from "@/hooks/useSettings";
 import { progressPercent, useImportStore } from "@/store/import";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 /** Vorschau, Option, Fortschritt und Ergebnis eines Imports. Start-Button liefert der Aufrufer. */
 export function ImportPanel({ preview }: { preview: ImportPreview }) {

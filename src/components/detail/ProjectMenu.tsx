@@ -11,7 +11,7 @@ import {
 import { useReveal } from "@/hooks/useSlicers";
 import { fileManagerName } from "@/lib/platform";
 import { useActionStore } from "@/store/actions";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 /** „⋯“ in der Kopfzeile der Detailansicht. */
 export function ProjectMenu({ project }: { project: ProjectDetail }) {

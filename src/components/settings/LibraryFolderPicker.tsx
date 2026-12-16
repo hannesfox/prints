@@ -4,7 +4,7 @@ import { useRescanLibrary } from "@/hooks/useImport";
 import { useLibraryStatus } from "@/hooks/useSettings";
 import { errorMessage } from "@/lib/errors";
 import { useImportStore } from "@/store/import";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 function Row({ label, value }: { label: string; value: string }) {
   return (

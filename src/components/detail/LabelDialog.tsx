@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useSetLabel } from "@/hooks/useDetail";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 export function LabelDialog({ version, onClose }: { version: VersionInfo | null; onClose: () => void }) {
   const [value, setValue] = useState("");

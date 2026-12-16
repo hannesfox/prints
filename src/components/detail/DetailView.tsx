@@ -9,7 +9,7 @@ import { isMac } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 import { useDetailStore } from "@/store/detail";
 import { useUiStore } from "@/store/ui";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 import { CompareView } from "./CompareView";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { DetailPanel } from "./DetailPanel";

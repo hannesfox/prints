@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useSettings, useUpdateSettings } from "@/hooks/useSettings";
 import { useIgnoredFolders, useUnignoreFolder } from "@/hooks/useStorage";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 const INTERVALS = [0, 5, 15, 30, 60];
 

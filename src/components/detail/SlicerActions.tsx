@@ -12,7 +12,7 @@ import {
 import { useDefaultSlicer, useOpenInSlicer, useReveal } from "@/hooks/useSlicers";
 import { fileManagerName } from "@/lib/platform";
 import { useUiStore } from "@/store/ui";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 /** „In Bambu Studio öffnen ▾“ + „Im Finder zeigen“ */
 export function SlicerActions({ projectId, file }: { projectId: string; file: FileInfo | null }) {

@@ -5,7 +5,7 @@ import * as api from "@/api/commands";
 import type { FileKind, VersionInfo } from "@/api/types";
 import { errorMessage } from "@/lib/errors";
 import { loadModel } from "@/three/loaders";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 export const useProject = (id: string | null) =>
   useQuery({ queryKey: ["project", id], queryFn: () => api.getProject(id as string), enabled: !!id });

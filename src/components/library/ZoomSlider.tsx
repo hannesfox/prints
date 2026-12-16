@@ -1,6 +1,6 @@
 import { Slider } from "@/components/ui/slider";
 import { MAX_COLUMNS, MIN_COLUMNS, useUiStore } from "@/store/ui";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 /** Rechts = größere Kacheln = weniger Spalten. */
 export function ZoomSlider() {

@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useDeleteProject } from "@/hooks/useProjectActions";
 import { cn } from "@/lib/utils";
 import type { ProjectRef } from "@/store/actions";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 const OPTIONS: { mode: DeleteMode; label: string; hint: string }[] = [
   { mode: "move_to_trash", label: t.project.deleteTrash, hint: t.project.deleteTrashHint },

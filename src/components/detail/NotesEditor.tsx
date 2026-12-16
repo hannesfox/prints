@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useSetNotes } from "@/hooks/useAnnotations";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 const AUTOSAVE_MS = 800;
 

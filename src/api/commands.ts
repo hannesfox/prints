@@ -22,6 +22,10 @@ import type {
   ThumbnailJob,
   VerifyReport,
   VersionInfo,
+  SmartAlbum,
+  DuplicateGroup,
+  DropReport,
+  BackupReport,
 } from "./types";
 
 export const getSettings = () => invoke<Settings>("get_settings");
@@ -152,3 +156,29 @@ export const setFavorite = (id: string, favorite: boolean) => invoke<void>("set_
 export const setNotes = (id: string, text: string) => invoke<void>("set_notes", { id, text });
 
 export const setTags = (id: string, tags: string[]) => invoke<string[]>("set_tags", { id, tags });
+
+// ── Intelligente Alben ──
+
+export const listSmartAlbums = () => invoke<SmartAlbum[]>("list_smart_albums");
+
+export const createSmartAlbum = (name: string, query: Record<string, unknown>) =>
+  invoke<SmartAlbum>("create_smart_album", { name, query });
+
+export const updateSmartAlbum = (id: string, change: { name?: string; query?: Record<string, unknown> }) =>
+  invoke<void>("update_smart_album", { id, name: change.name ?? null, query: change.query ?? null });
+
+export const deleteSmartAlbum = (id: string) => invoke<void>("delete_smart_album", { id });
+
+// ── Duplikate, Drag & Drop, Sicherung, Sprache ──
+
+export const findDuplicates = () => invoke<DuplicateGroup[]>("find_duplicates");
+
+/** Kopiert gezogene Dateien/Ordner in die Bibliothek (mit `projectId` in dieses Projekt). */
+export const importDropped = (paths: string[], projectId: string | null) =>
+  invoke<DropReport>("import_dropped", { paths, projectId });
+
+/** Fortschritt per `backup://progress`. */
+export const createBackup = (targetDir: string) => invoke<BackupReport>("create_backup", { targetDir });
+
+/** Aufgelöste Oberflächensprache fürs Tray-Menü. */
+export const setUiLanguage = (language: "de" | "en") => invoke<void>("set_ui_language", { language });

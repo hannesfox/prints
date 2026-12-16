@@ -8,7 +8,7 @@ import { useGridKeyboard } from "@/hooks/useGridKeyboard";
 import { errorMessage } from "@/lib/errors";
 import { buildRows, type DateField, headerIndexFor } from "@/lib/grouping";
 import { useUiStore } from "@/store/ui";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 import { DateSectionHeader } from "./DateSectionHeader";
 import { ResetButton } from "@/components/search/FilterBar";
 import { ProjectTile } from "./ProjectTile";

@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useRenameProject } from "@/hooks/useProjectActions";
 import type { ProjectRef } from "@/store/actions";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 export function RenameDialog({ project, onClose }: { project: ProjectRef; onClose: () => void }) {
   const [name, setName] = useState(project.name);

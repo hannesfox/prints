@@ -3,7 +3,7 @@ import { CircleCheck, TriangleAlert } from "lucide-react";
 import type { VerifyReport } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { useAdoptWorkingCopy } from "@/hooks/useStorage";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 export function VerifyReportView({ report }: { report: VerifyReport }) {
   const adopt = useAdoptWorkingCopy();

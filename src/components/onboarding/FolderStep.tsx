@@ -6,7 +6,7 @@ import type { ImportPreview } from "@/api/types";
 import { useSetLibraryPath } from "@/hooks/useSettings";
 import { pickFolder } from "@/hooks/usePickFolder";
 import { errorMessage } from "@/lib/errors";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 import { WizardFrame } from "./WizardFrame";
 
 interface Props {

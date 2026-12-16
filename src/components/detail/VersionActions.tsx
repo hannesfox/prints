@@ -7,7 +7,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 interface Props {
   version: VersionInfo;

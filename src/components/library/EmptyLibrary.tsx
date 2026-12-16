@@ -1,5 +1,5 @@
 import { Box } from "lucide-react";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 export function EmptyLibrary({ folder }: { folder: string }) {
   return (

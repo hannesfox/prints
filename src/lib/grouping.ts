@@ -1,6 +1,6 @@
 // Gruppierung des Bibliotheksrasters nach Monat (lokale Zeit) und Aufteilung in Zeilen.
 import { format } from "date-fns";
-import { de } from "date-fns/locale";
+import { dateLocale, t } from "@/i18n";
 import type { ProjectSummary } from "@/api/types";
 
 export type DateField = "createdAt" | "updatedAt";
@@ -17,7 +17,7 @@ export function monthKey(iso: string): string {
 
 /** „Dezember 2026“ */
 export function monthLabel(iso: string): string {
-  return format(new Date(iso), "LLLL yyyy", { locale: de });
+  return format(new Date(iso), "LLLL yyyy", { locale: dateLocale });
 }
 
 /**
@@ -56,7 +56,7 @@ export function headerIndexFor(rows: GridRow[], index: number): number {
   return -1;
 }
 
-/** Kurzes Datum für Kacheln: „10. Dez. 2026“ */
+/** Kurzes Datum für Kacheln: „10. Dez. 2026“ bzw. „Dec 10, 2026“ */
 export function tileDate(iso: string): string {
-  return format(new Date(iso), "d. MMM yyyy", { locale: de });
+  return format(new Date(iso), t.library.tileDateFormat, { locale: dateLocale });
 }

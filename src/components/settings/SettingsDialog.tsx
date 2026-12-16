@@ -1,8 +1,10 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUiStore } from "@/store/ui";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 import { AppearanceSettings } from "./AppearanceSettings";
+import { BackupSettings } from "./BackupSettings";
+import { LanguageSettings } from "./LanguageSettings";
 import { LibraryFolderPicker } from "./LibraryFolderPicker";
 import { SlicerSettings } from "./SlicerSettings";
 import { LibraryMaintenance } from "./LibraryMaintenance";
@@ -40,12 +42,14 @@ export function SettingsDialog() {
           </TabsList>
           <TabsContent value="general" className="space-y-4 pt-3">
             <AppearanceSettings />
+            <LanguageSettings />
             <UpdateSettings />
             <LogsSection />
           </TabsContent>
           <TabsContent value="library" className="space-y-4 pt-3">
             <LibraryFolderPicker />
             <LibraryMaintenance />
+            <BackupSettings />
           </TabsContent>
           <TabsContent value="slicers" className="pt-3">
             <SlicerSettings />

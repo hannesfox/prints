@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 import { useSearchStore } from "@/store/search";
 import { type GroupBy, useUiStore } from "@/store/ui";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 const OPTIONS: { id: GroupBy; label: string }[] = [
   { id: "created", label: t.library.groupCreated },

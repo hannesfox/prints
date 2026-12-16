@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import type { ImportPreview } from "@/api/types";
 import { useUpdateSettings } from "@/hooks/useSettings";
 import { useImportStore } from "@/store/import";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 import { FilesStep } from "./FilesStep";
 import { FolderStep } from "./FolderStep";
 import { SlicerStep } from "./SlicerStep";

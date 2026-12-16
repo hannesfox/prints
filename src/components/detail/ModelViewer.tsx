@@ -8,7 +8,7 @@ import { LARGE_TRIANGLES, plateModel } from "@/three/loaders";
 import { PlateTabs } from "./PlateTabs";
 import { ModelScene } from "@/three/ModelScene";
 import type { ViewPreset } from "@/store/detail";
-import { t } from "@/i18n/de";
+import { numberLocale, t } from "@/i18n";
 import { ViewerToolbar } from "./ViewerToolbar";
 
 interface Props {
@@ -90,7 +90,7 @@ export function ModelViewer({ versionId, kind, link, toolbar = true }: Props) {
       )}
       {model.triangles > LARGE_TRIANGLES && (
         <p className="absolute top-3 left-3 rounded-md bg-muted/80 px-2 py-1 text-xs text-muted-foreground">
-          {t.viewer.largeModel(model.triangles.toLocaleString("de-DE"))}
+          {t.viewer.largeModel(model.triangles.toLocaleString(numberLocale))}
         </p>
       )}
     </div>

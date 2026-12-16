@@ -2,7 +2,7 @@ import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useSettings, useUpdateSettings } from "@/hooks/useSettings";
 import { useAddCustomSlicer, useSlicers } from "@/hooks/useSlicers";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 import { WizardFrame } from "./WizardFrame";
 
 interface Props {

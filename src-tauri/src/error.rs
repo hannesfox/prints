@@ -68,6 +68,10 @@ impl AppError {
             Self::Library(LibraryError::InvalidName) => "invalid_name",
             Self::Library(LibraryError::Trash(_)) => "trash_failed",
             Self::Library(LibraryError::UnsafePath(_)) => "unsafe_path",
+            Self::Library(LibraryError::BackupInsideLibrary) => "backup_inside_library",
+            Self::Library(LibraryError::BackupRunning) => "backup_running",
+            Self::Library(LibraryError::AlbumNotFound(_)) => "album_not_found",
+            Self::Library(LibraryError::InvalidAlbumQuery) => "invalid_album_query",
             Self::Config(_) => "settings",
             Self::Internal(_) => "internal",
         }

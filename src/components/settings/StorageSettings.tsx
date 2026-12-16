@@ -6,7 +6,7 @@ import { ConfirmDialog } from "@/components/detail/ConfirmDialog";
 import { useSettings, useUpdateSettings } from "@/hooks/useSettings";
 import { useRunGc, useStorageStats, useVerifyLibrary } from "@/hooks/useStorage";
 import { formatBytes } from "@/lib/format";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 import { VerifyReportView } from "./VerifyReportView";
 
 function Stat({ label, value }: { label: string; value: string }) {

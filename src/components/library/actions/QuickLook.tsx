@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { ProjectRef } from "@/store/actions";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 // three.js erst laden, wenn die Vorschau geöffnet wird.
 const ModelViewer = lazy(() => import("@/components/detail/ModelViewer").then((m) => ({ default: m.ModelViewer })));

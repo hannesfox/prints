@@ -177,6 +177,32 @@ impl LibraryService {
     }
 }
 
+/// Kurzinfo für das Tray-Menü „Zuletzt hinzugefügt“.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecentProject {
+    pub id: String,
+    pub name: String,
+    pub created_at: String,
+}
+
+impl LibraryService {
+    /// Die zuletzt angelegten Projekte, neueste zuerst.
+    pub fn recent_projects(&self, limit: usize) -> Result<Vec<RecentProject>, LibraryError> {
+        let conn = self.db.conn()?;
+        let mut stmt = conn.prepare(
+            "SELECT id, name, created_at FROM projects ORDER BY created_at DESC, name LIMIT ?1",
+        )?;
+        let rows = stmt.query_map([limit as i64], |r| {
+            Ok(RecentProject {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                created_at: r.get(2)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -11,6 +11,7 @@ pub mod slicer;
 pub mod state;
 pub mod tasks;
 pub mod thumbnails;
+pub mod tray;
 pub mod vcs;
 pub mod watcher;
 
@@ -46,12 +47,28 @@ pub fn run() {
             app.manage(state);
             tasks::on_library_opened(app.handle());
             tasks::ensure_watcher(app.handle());
+            // Ohne Tray-Symbol läuft die App normal weiter (z. B. Linux ohne AppIndicator).
+            if let Err(e) = tray::setup(app.handle()) {
+                tracing::warn!(error = %e, "Tray-Symbol nicht verfügbar");
+            }
             Ok(())
         })
-        .on_window_event(|window, event| {
-            if let WindowEvent::Focused(true) = event {
-                tasks::on_focus(window.app_handle());
+        .on_window_event(|window, event| match event {
+            WindowEvent::Focused(true) => tasks::on_focus(window.app_handle()),
+            WindowEvent::CloseRequested { api, .. } => {
+                let app = window.app_handle();
+                let keep = app
+                    .state::<AppState>()
+                    .settings()
+                    .map(|s| s.close_to_tray)
+                    .unwrap_or(false);
+                // Nur verstecken, wenn es ein Tray-Symbol gibt, über das man zurückkommt.
+                if keep && app.tray_by_id(tray::TRAY_ID).is_some() {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
             }
+            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
@@ -97,8 +114,23 @@ pub fn run() {
             commands::unignore_folder,
             commands::adopt_working_copy,
             commands::open_logs,
+            commands::list_smart_albums,
+            commands::create_smart_album,
+            commands::update_smart_album,
+            commands::delete_smart_album,
+            commands::find_duplicates,
+            commands::import_dropped,
+            commands::create_backup,
+            commands::set_ui_language,
         ])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         // Ohne laufende Tauri-Runtime kann die App nicht sinnvoll weiterarbeiten.
-        .expect("Fehler beim Starten von Prints");
+        .expect("Fehler beim Starten von Prints")
+        .run(|_app, _event| {
+            // macOS: Klick aufs Dock-Symbol holt das versteckte Fenster zurück.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                tray::show_main_window(_app);
+            }
+        });
 }

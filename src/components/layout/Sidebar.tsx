@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Clock, Heart, LayoutGrid, Moon, PanelLeftClose, Settings, Sun } from "lucide-react";
+import { Clock, Copy, Heart, LayoutGrid, Moon, PanelLeftClose, Settings, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useResolvedTheme } from "@/hooks/useTheme";
@@ -8,7 +8,11 @@ import { isMac } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 import type { FileKind } from "@/api/types";
 import { type LibraryFilter, useUiStore } from "@/store/ui";
-import { t } from "@/i18n/de";
+import { useSearchStore } from "@/store/search";
+import { t } from "@/i18n";
+import { SidebarAlbums } from "@/components/albums/SidebarAlbums";
+import { useActiveAlbum } from "@/hooks/useSmartAlbums";
+import { SectionTitle } from "./SectionTitle";
 import { SidebarTags } from "./SidebarTags";
 
 const NAV: { id: LibraryFilter; label: string; icon: ReactNode }[] = [
@@ -23,16 +27,14 @@ const FILE_TYPES: { id: FileKind; label: string }[] = [
   { id: "step", label: "STEP" },
 ];
 
-function SectionTitle({ children }: { children: ReactNode }) {
-  return (
-    <h2 className="px-2 pt-4 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-      {children}
-    </h2>
-  );
-}
-
 export function Sidebar() {
-  const { filter, setFilter, kinds, toggleKind, toggleSidebar, setSettingsOpen } = useUiStore();
+  const { filter, setFilter, view, setView, kinds, setKinds, toggleKind, toggleSidebar, setSettingsOpen } = useUiStore();
+  const activeAlbum = useActiveAlbum();
+  const navItemClass = (on: boolean) =>
+    cn(
+      "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors duration-150 [&_svg]:size-4",
+      on ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground [&_svg]:text-primary" : "hover:bg-sidebar-accent/60",
+    );
   const resolved = useResolvedTheme();
   const updateSettings = useUpdateSettings();
 
@@ -54,23 +56,39 @@ export function Sidebar() {
 
       <nav className="flex-1 overflow-y-auto px-2" aria-label={t.sidebar.library}>
         <SectionTitle>{t.sidebar.library}</SectionTitle>
-        {NAV.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setFilter(item.id)}
-            aria-current={filter === item.id ? "page" : undefined}
-            className={cn(
-              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors duration-150 [&_svg]:size-4",
-              filter === item.id
-                ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground [&_svg]:text-primary"
-                : "hover:bg-sidebar-accent/60",
-            )}
-          >
-            {item.icon}
-            {item.label}
-          </button>
-        ))}
+        {NAV.map((item) => {
+          const on = view === "library" && !activeAlbum && filter === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                // Aus einem Album zurück zu „Alle“ usw.: dessen Filter verlassen
+                if (activeAlbum) {
+                  useSearchStore.getState().reset();
+                  setKinds([]);
+                }
+                setFilter(item.id);
+              }}
+              aria-current={on ? "page" : undefined}
+              className={navItemClass(on)}
+            >
+              {item.icon}
+              {item.label}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setView("duplicates")}
+          aria-current={view === "duplicates" ? "page" : undefined}
+          className={navItemClass(view === "duplicates")}
+        >
+          <Copy />
+          {t.sidebar.duplicates}
+        </button>
+
+        <SidebarAlbums />
 
         <SectionTitle>{t.sidebar.fileTypes}</SectionTitle>
         <div className="flex gap-1.5 px-2">

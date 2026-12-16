@@ -19,6 +19,7 @@ pub const EVT_NEW_PROJECT: &str = "library://new-project";
 pub const EVT_WATCHER_ERROR: &str = "watcher://error";
 pub const EVT_THUMBNAIL_READY: &str = "thumbnails://ready";
 pub const EVT_THUMBNAIL_NEEDED: &str = "thumbnails://needed";
+pub const EVT_BACKUP_PROGRESS: &str = "backup://progress";
 
 /// Versionen pro Analyse-Runde.
 const ANALYSIS_BATCH: usize = 16;
@@ -72,6 +73,7 @@ pub fn emit_thumbnail_ready(app: &AppHandle, version_id: &str) {
 
 fn emit_changed(app: &AppHandle, project_ids: Vec<String>) {
     let _ = app.emit(EVT_LIBRARY_CHANGED, LibraryChanged { project_ids });
+    crate::tray::refresh_soon(app);
 }
 
 // ── Import ───────────────────────────────────────────────────────────────
@@ -298,6 +300,7 @@ pub fn on_library_opened(app: &AppHandle) {
     if let Err(e) = app.asset_protocol_scope().allow_directory(&dir, false) {
         tracing::warn!(error = %e, "Vorschaubild-Ordner nicht freigegeben");
     }
+    crate::tray::refresh_soon(app);
     if let Err(e) = lib.reset_thumbnail_failures() {
         tracing::warn!(error = %e, "Fehlversuche beim Rendern nicht zurückgesetzt");
     }

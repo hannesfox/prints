@@ -41,6 +41,13 @@ pub struct Settings {
     pub custom_slicers: Vec<CustomSlicer>,
     /// Standard-Slicer je Dateityp (`3mf` / `stl` / `step` → Slicer-ID).
     pub default_slicers: BTreeMap<String, String>,
+    /// Fenster schließen → App läuft im Menüleisten-/Tray-Symbol weiter
+    /// (die Dateiüberwachung bleibt aktiv). Beenden über das Symbol bzw. Cmd+Q.
+    pub close_to_tray: bool,
+    /// Zuletzt gewählter Ordner für Sicherungen.
+    pub backup_dir: Option<PathBuf>,
+    /// Zeitpunkt der letzten erfolgreichen Sicherung (ISO 8601 UTC).
+    pub last_backup_at: Option<String>,
 }
 
 impl Default for Settings {
@@ -54,6 +61,9 @@ impl Default for Settings {
             import_subfolders_as_projects: true,
             custom_slicers: Vec::new(),
             default_slicers: BTreeMap::new(),
+            close_to_tray: true,
+            backup_dir: None,
+            last_backup_at: None,
         }
     }
 }
@@ -69,6 +79,7 @@ pub struct SettingsPatch {
     pub rescan_interval_minutes: Option<u32>,
     pub import_subfolders_as_projects: Option<bool>,
     pub default_slicers: Option<BTreeMap<String, String>>,
+    pub close_to_tray: Option<bool>,
 }
 
 impl Settings {
@@ -87,6 +98,9 @@ impl Settings {
         }
         if let Some(v) = patch.import_subfolders_as_projects {
             self.import_subfolders_as_projects = v;
+        }
+        if let Some(v) = patch.close_to_tray {
+            self.close_to_tray = v;
         }
         if let Some(v) = patch.default_slicers {
             self.default_slicers = v
@@ -157,6 +171,8 @@ mod tests {
         assert_eq!(s.theme, Theme::Light);
         assert_eq!(s.rescan_interval_minutes, 5);
         assert_eq!(s.library_path, None);
+        assert!(s.close_to_tray);
+        assert_eq!(s.backup_dir, None);
     }
 
     #[test]

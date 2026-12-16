@@ -1,5 +1,10 @@
-// Einfache Suchsyntax: „benchy tag:deko typ:stl nach:2026-01-01 vor:2026-06-30 ist:favorit“.
+// Einfache Suchsyntax: „benchy tag:deko typ:stl nach:2026-01-01 vor:2026-06-30 ist:favorit“
+// (englisch: type:, after:, before:, is:favorite).
 import type { FileKind } from "@/api/types";
+
+// Deutsche und englische Schlüsselwörter (Oberfläche zweisprachig)
+const AFTER = new Set(["nach", "ab", "after", "from"]);
+const BEFORE = new Set(["vor", "bis", "before", "until"]);
 
 export interface ParsedSearch {
   /** Restlicher Freitext */
@@ -38,9 +43,9 @@ export function parseSearch(input: string): ParsedSearch {
     else if ((key === "typ" || key === "type") && KIND[value.toLowerCase()]) {
       const k = KIND[value.toLowerCase()];
       if (!result.kinds.includes(k)) result.kinds.push(k);
-    } else if ((key === "nach" || key === "ab") && DATE.test(value)) result.after = value;
-    else if ((key === "vor" || key === "bis") && DATE.test(value)) result.before = value;
-    else if (key === "ist" && /^fav/i.test(value)) result.favorites = true;
+    } else if (AFTER.has(key) && DATE.test(value)) result.after = value;
+    else if (BEFORE.has(key) && DATE.test(value)) result.before = value;
+    else if ((key === "ist" || key === "is") && /^fav/i.test(value)) result.favorites = true;
     else rest.push(tok);
   }
   result.text = rest.join(" ");

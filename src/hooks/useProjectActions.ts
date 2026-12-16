@@ -5,7 +5,7 @@ import type { DeleteMode, ProjectDetail, SlicerInfo } from "@/api/types";
 import { errorMessage } from "@/lib/errors";
 import { defaultSlicerFor } from "@/lib/slicers";
 import { useDetailStore } from "@/store/detail";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 import { queryKeys } from "./useSettings";
 
 const LIBRARY_KEYS = ["projects", "project", "facets", "libraryStatus", "versions", "storage", "ignored"];

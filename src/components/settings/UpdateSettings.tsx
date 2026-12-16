@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { appVersion } from "@/api/updater";
 import { downloadPercent, useUpdaterStore } from "@/store/updater";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 function StatusLine() {
   const { phase, update, progress, error } = useUpdaterStore();

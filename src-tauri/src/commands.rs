@@ -3,11 +3,15 @@
 
 use std::path::PathBuf;
 
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::config::{self, Settings, SettingsPatch};
 use crate::error::AppError;
+use crate::library::albums::SmartAlbum;
+use crate::library::backup::BackupReport;
 use crate::library::detail::ProjectDetail;
+use crate::library::dropin::DropReport;
+use crate::library::duplicates::DuplicateGroup;
 use crate::library::importer::ImportOptions;
 use crate::library::manage::{DeleteMode, IgnoredFolder};
 use crate::library::projects::{Page, ProjectQuery, ProjectSummary};
@@ -508,4 +512,101 @@ pub async fn open_logs(app: AppHandle) -> Result<(), AppError> {
     app.opener()
         .open_path(dir.to_string_lossy(), None::<&str>)
         .map_err(|e| AppError::Reveal(e.to_string()))
+}
+
+// ── Intelligente Alben ──────────────────────────────────────────────────
+
+#[tauri::command]
+pub async fn list_smart_albums(app: AppHandle) -> Result<Vec<SmartAlbum>, AppError> {
+    blocking(&app, |s| Ok(s.library()?.list_smart_albums()?)).await
+}
+
+#[tauri::command]
+pub async fn create_smart_album(
+    app: AppHandle,
+    name: String,
+    query: serde_json::Value,
+) -> Result<SmartAlbum, AppError> {
+    blocking(&app, move |s| {
+        Ok(s.library()?.create_smart_album(&name, &query)?)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn update_smart_album(
+    app: AppHandle,
+    id: String,
+    name: Option<String>,
+    query: Option<serde_json::Value>,
+) -> Result<(), AppError> {
+    blocking(&app, move |s| {
+        Ok(s.library()?
+            .update_smart_album(&id, name.as_deref(), query.as_ref())?)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn delete_smart_album(app: AppHandle, id: String) -> Result<(), AppError> {
+    blocking(&app, move |s| Ok(s.library()?.delete_smart_album(&id)?)).await
+}
+
+// ── Duplikate, Drag & Drop, Sicherung ───────────────────────────────────
+
+#[tauri::command]
+pub async fn find_duplicates(app: AppHandle) -> Result<Vec<DuplicateGroup>, AppError> {
+    blocking(&app, |s| Ok(s.library()?.find_duplicates()?)).await
+}
+
+/// Gezogene Dateien/Ordner übernehmen (kopieren). Mit `project_id` in dieses
+/// Projekt, sonst je Datei/Ordner ein neues Projekt.
+#[tauri::command]
+pub async fn import_dropped(
+    app: AppHandle,
+    paths: Vec<PathBuf>,
+    project_id: Option<String>,
+) -> Result<DropReport, AppError> {
+    let report = blocking(&app, move |s| {
+        Ok(s.library()?.import_dropped(&paths, project_id.as_deref())?)
+    })
+    .await?;
+    if !report.project_ids.is_empty() {
+        tasks::emit_library_changed(&app, report.project_ids.clone());
+        tasks::kick_analysis(&app);
+    }
+    Ok(report)
+}
+
+/// Sichert die ganze Bibliothek als ZIP nach `target_dir`.
+/// Fortschritt per `backup://progress { done, total }` (Bytes).
+#[tauri::command]
+pub async fn create_backup(app: AppHandle, target_dir: PathBuf) -> Result<BackupReport, AppError> {
+    let handle = app.clone();
+    let dir = target_dir.clone();
+    let report = blocking(&app, move |s| {
+        let mut last = std::time::Instant::now() - std::time::Duration::from_secs(1);
+        Ok(s.library()?.create_backup(&dir, |p| {
+            if p.done == p.total || last.elapsed() >= std::time::Duration::from_millis(150) {
+                last = std::time::Instant::now();
+                let _ = handle.emit(tasks::EVT_BACKUP_PROGRESS, p);
+            }
+        })?)
+    })
+    .await?;
+    let settings = app.state::<AppState>().record_backup(&target_dir)?;
+    config::save(&app, &settings)?;
+    Ok(report)
+}
+
+/// Vom Frontend aufgelöste Oberflächensprache (`de`/`en`) – für das Tray-Menü.
+#[tauri::command]
+pub async fn set_ui_language(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    language: String,
+) -> Result<(), AppError> {
+    state.set_ui_language(&language)?;
+    crate::tray::refresh(&app);
+    Ok(())
 }

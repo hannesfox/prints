@@ -2,7 +2,7 @@ import { TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useChangeLibraryFolder } from "@/hooks/useChangeLibraryFolder";
 import { errorMessage } from "@/lib/errors";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 export function LibraryOpenError({ message }: { message: string }) {
   const change = useChangeLibraryFolder();

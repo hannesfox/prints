@@ -4,7 +4,7 @@ import type { FileInfo } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { useRestoreVersion } from "@/hooks/useDetail";
 import { cn } from "@/lib/utils";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { useForgetFile } from "@/hooks/useDetail";
 

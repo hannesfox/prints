@@ -8,9 +8,14 @@ import {
   onNewProject,
   onNewVersion,
   onWatcherError,
+  onBackupProgress,
+  onTrayOpenProject,
 } from "@/api/events";
+import { useBackupStore } from "@/store/backup";
+import { useDetailStore } from "@/store/detail";
+import { useUiStore } from "@/store/ui";
 import { useImportStore } from "@/store/import";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 /** Backend-Events einmalig in der App-Wurzel abonnieren. */
 export function useBackendEvents() {
@@ -23,7 +28,7 @@ export function useBackendEvents() {
       clearTimeout(timer);
       timer = setTimeout(() => {
         void qc.invalidateQueries({ queryKey: ["libraryStatus"] });
-        for (const key of ["projects", "project", "versions", "meta", "compare", "facets"]) {
+        for (const key of ["projects", "project", "versions", "meta", "compare", "facets", "duplicates", "thumbnail"]) {
           void qc.invalidateQueries({ queryKey: [key] });
         }
       }, 250);
@@ -39,6 +44,11 @@ export function useBackendEvents() {
       onNewProject((p) => toast.success(t.watcher.newProject(p.name))),
       onWatcherError((p) => toast.error(p.message)),
       onLibraryChanged(refresh),
+      onBackupProgress((p) => useBackupStore.getState().setProgress(p.done, p.total)),
+      onTrayOpenProject((p) => {
+        useUiStore.getState().setSettingsOpen(false);
+        useDetailStore.getState().open(p.projectId);
+      }),
     ];
     return () => {
       clearTimeout(timer);

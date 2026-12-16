@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { X } from "lucide-react";
 import { useFacets, useSetTags } from "@/hooks/useAnnotations";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 /** Tags als Chips; Enter/Komma fügt hinzu, Rücktaste im leeren Feld entfernt den letzten. */
 export function TagEditor({ projectId, tags }: { projectId: string; tags: string[] }) {

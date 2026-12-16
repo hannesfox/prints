@@ -3,7 +3,7 @@ import type { FileKind } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { useSettings, useUpdateSettings } from "@/hooks/useSettings";
 import { useAddCustomSlicer, useRemoveSlicer, useRescanSlicers, useSlicers } from "@/hooks/useSlicers";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 const KINDS: { id: FileKind; label: string }[] = [
   { id: "3mf", label: "3MF" },

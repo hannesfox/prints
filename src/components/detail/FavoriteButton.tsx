@@ -2,7 +2,7 @@ import { Heart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useSetFavorite } from "@/hooks/useAnnotations";
 import { cn } from "@/lib/utils";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 export function FavoriteButton({ id, favorite }: { id: string; favorite: boolean }) {
   const set = useSetFavorite();

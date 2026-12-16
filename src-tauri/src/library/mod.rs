@@ -2,9 +2,13 @@
 //!
 //! Aufbau auf der Festplatte: siehe CLAUDE.md, Abschnitt 5.
 
+pub mod albums;
 pub mod analysis;
 pub mod annotations;
+pub mod backup;
 pub mod detail;
+pub mod dropin;
+pub mod duplicates;
 pub mod importer;
 pub mod manage;
 pub mod naming;
@@ -84,6 +88,14 @@ pub enum LibraryError {
     Trash(String),
     #[error("Die Bibliothek enthält einen ungültigen Pfad („{0}“) und wird aus Sicherheitsgründen nicht geöffnet.")]
     UnsafePath(String),
+    #[error("Bitte einen Speicherort außerhalb des Bibliotheksordners wählen.")]
+    BackupInsideLibrary,
+    #[error("Es läuft gerade eine Sicherung. Bitte warten, bis sie fertig ist.")]
+    BackupRunning,
+    #[error("Das Album wurde nicht gefunden.")]
+    AlbumNotFound(String),
+    #[error("Die Album-Abfrage ist ungültig.")]
+    InvalidAlbumQuery,
 }
 
 impl From<rusqlite::Error> for LibraryError {
@@ -163,6 +175,8 @@ pub struct LibraryService {
     /// Serialisiert ganze Vorgänge (Import-Lauf, Watcher-Stapel), damit nicht zwei
     /// davon gleichzeitig dieselbe lose Datei einsortieren.
     ops_lock: Mutex<()>,
+    /// Läuft gerade eine Sicherung? Dann kein Aufräumen (GC).
+    backup_running: AtomicBool,
 }
 
 impl LibraryService {
@@ -201,6 +215,7 @@ impl LibraryService {
             subfolders_as_projects: AtomicBool::new(true),
             suppress: Arc::new(SuppressList::default()),
             ops_lock: Mutex::new(()),
+            backup_running: AtomicBool::new(false),
         })
     }
 
@@ -368,8 +383,14 @@ impl LibraryService {
     /// Wendet zuerst die Aufbewahrungsregel auf alle Dateien an und entfernt dann
     /// nicht mehr referenzierte Blobs.
     pub fn run_gc(&self) -> Result<gc::GcReport, LibraryError> {
+        if self.backup_running() {
+            return Err(LibraryError::BackupRunning);
+        }
         self.apply_retention_all()?;
         let _guard = self.write_lock()?;
+        if self.backup_running() {
+            return Err(LibraryError::BackupRunning);
+        }
         Ok(gc::run_gc(
             &self.db,
             &self.store,

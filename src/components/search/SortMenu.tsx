@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { type SortChoice, useSearchStore } from "@/store/search";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 const SORTS: SortChoice[] = ["auto", "createdDesc", "updatedDesc", "nameAsc", "printTimeDesc", "versionsDesc"];
 

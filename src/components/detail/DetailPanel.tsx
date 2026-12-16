@@ -1,7 +1,7 @@
 import type { FileInfo, VersionInfo } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { useDetailStore } from "@/store/detail";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 import { FileList } from "./FileList";
 import { MetaPanel } from "./MetaPanel";
 import { NotesEditor } from "./NotesEditor";

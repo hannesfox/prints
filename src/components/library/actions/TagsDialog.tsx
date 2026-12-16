@@ -2,7 +2,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { TagEditor } from "@/components/detail/TagEditor";
 import { useProject } from "@/hooks/useDetail";
 import type { ProjectRef } from "@/store/actions";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 export function TagsDialog({ project, onClose }: { project: ProjectRef; onClose: () => void }) {
   const { data } = useProject(project.id);

@@ -12,6 +12,12 @@ export interface Settings {
   customSlicers: CustomSlicer[];
   /** Dateityp → Slicer-ID */
   defaultSlicers: Partial<Record<FileKind, string>>;
+  /** Fenster schließen → im Tray-/Menüleisten-Symbol weiterlaufen */
+  closeToTray: boolean;
+  /** Zuletzt gewählter Sicherungsordner */
+  backupDir: string | null;
+  /** Letzte erfolgreiche Sicherung (ISO 8601 UTC) */
+  lastBackupAt: string | null;
 }
 
 export interface CustomSlicer {
@@ -21,7 +27,7 @@ export interface CustomSlicer {
 }
 
 /** Eigene Slicer werden über eigene Commands verwaltet. */
-export type SettingsPatch = Partial<Omit<Settings, "libraryPath" | "customSlicers">>;
+export type SettingsPatch = Partial<Omit<Settings, "libraryPath" | "customSlicers" | "backupDir" | "lastBackupAt">>;
 
 export interface ImportPreview {
   libraryPath: string;
@@ -272,4 +278,57 @@ export interface Facets {
   printers: FacetValue[];
   filaments: FacetValue[];
   slicers: FacetValue[];
+}
+
+// ── Intelligente Alben, Duplikate, Drag & Drop, Sicherung ───────────────
+
+/** Gespeicherte Suche (Inhalt bestimmt das Frontend, siehe `lib/smartAlbum.ts`). */
+export interface SmartAlbum {
+  id: string;
+  name: string;
+  query: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface DuplicateFile {
+  projectId: string;
+  projectName: string;
+  fileId: string;
+  fileName: string;
+  versionId: string;
+  kind: FileKind;
+  updatedAt: string;
+}
+
+export interface DuplicateGroup {
+  hash: string;
+  size: number;
+  redundantBytes: number;
+  files: DuplicateFile[];
+}
+
+export interface DropIssue {
+  name: string;
+  message: string;
+}
+
+export interface DropReport {
+  newProjects: { projectId: string; name: string }[];
+  projectIds: string[];
+  filesAdded: number;
+  newVersions: number;
+  unchanged: number;
+  skipped: DropIssue[];
+  errors: DropIssue[];
+}
+
+export interface BackupReport {
+  path: string;
+  size: number;
+  files: number;
+}
+
+export interface BackupProgress {
+  done: number;
+  total: number;
 }

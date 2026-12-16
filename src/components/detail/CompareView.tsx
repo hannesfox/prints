@@ -6,7 +6,7 @@ import { useCompare } from "@/hooks/useDetail";
 import { formatMetaValue, metaLabel } from "@/lib/meta";
 import { cn } from "@/lib/utils";
 import { CameraLink } from "@/three/cameraLink";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 import { ModelViewer } from "./ModelViewer";
 
 interface Props {

@@ -1,4 +1,5 @@
 // Formatierer für Anzeigewerte.
+import { numberLocale, t } from "@/i18n";
 
 /** Druckzeit in Sekunden → „1 h 42 min“, „35 min“, „< 1 min“. */
 export function formatPrintTime(seconds: number): string {
@@ -17,7 +18,7 @@ export function formatPrintTime(seconds: number): string {
 
 const byteUnits = ["B", "KB", "MB", "GB", "TB"] as const;
 
-/** Bytes → „1,4 MB“ (deutsches Zahlenformat, Basis 1024). */
+/** Bytes → „1,4 MB“ (Zahlenformat der Oberflächensprache, Basis 1024). */
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return "–";
   let value = bytes;
@@ -27,22 +28,22 @@ export function formatBytes(bytes: number): string {
     unit++;
   }
   const digits = unit === 0 || value >= 100 ? 0 : 1;
-  return `${value.toLocaleString("de-DE", {
+  return `${value.toLocaleString(numberLocale, {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   })} ${byteUnits[unit]}`;
 }
 
-const time = (d: Date) => d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+const time = (d: Date) => d.toLocaleTimeString(numberLocale, { hour: "2-digit", minute: "2-digit" });
 
 /** Versionszeitpunkt: „heute 16:20“, „gestern 09:05“, sonst „10. Dez. 2026, 16:20“ (lokale Zeit). */
-export function formatVersionDate(iso: string, now: Date = new Date(), words = { today: "heute", yesterday: "gestern" }): string {
+export function formatVersionDate(iso: string, now: Date = new Date(), words = { today: t.versions.today, yesterday: t.versions.yesterday }): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "–";
   const startOfDay = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const days = Math.round((startOfDay(now) - startOfDay(d)) / 86_400_000);
   if (days === 0) return `${words.today} ${time(d)}`;
   if (days === 1) return `${words.yesterday} ${time(d)}`;
-  const date = d.toLocaleDateString("de-DE", { day: "numeric", month: "short", year: "numeric" });
+  const date = d.toLocaleDateString(numberLocale, { day: "numeric", month: "short", year: "numeric" });
   return `${date}, ${time(d)}`;
 }

@@ -19,8 +19,12 @@ Prints ist eine Bibliothek für deine 3D-Druckdateien.
 - **Nichts geht verloren:** Jedes erneute Speichern wird eine neue Version. Ältere Versionen lassen sich ansehen, vergleichen, exportieren und wiederherstellen, ganz ohne Git.
 - **Alles auf einen Blick:** Raster nach Monaten, Vorschaubilder (aus der 3MF oder automatisch gerendert) und Live-3D beim Darüberfahren.
 - **Direkt in den Slicer:** Bambu Studio, OrcaSlicer und PrusaSlicer werden erkannt, eigene Programme lassen sich hinzufügen.
-- **Schnell gefunden:** Suche und Filter nach Name, Datum, Dateityp, Tags, Favoriten, Drucker oder Filament.
-- **Hell und dunkel**, komplett per Tastatur bedienbar.
+- **Schnell gefunden:** Suche und Filter nach Name, Datum, Dateityp, Tags, Favoriten, Drucker oder Filament. Häufige Suchen lassen sich als **intelligente Alben** sichern.
+- **Einfach hineinziehen:** Dateien oder ganze Ordner aufs Fenster ziehen – Prints legt Projekte an (die Originale bleiben, wo sie sind). In der Detailansicht landen sie im geöffneten Projekt.
+- **Aufgeräumt:** Die Ansicht „Duplikate“ zeigt Dateien mit identischem Inhalt.
+- **Gesichert:** Die ganze Bibliothek samt Verlauf mit einem Klick als ZIP sichern (Einstellungen → Bibliothek). Wiederherstellen: ZIP entpacken und den Ordner als Bibliothek wählen.
+- **Läuft im Hintergrund:** Mit Symbol in der Menüleiste bzw. Taskleiste und „Zuletzt hinzugefügt“; Speichern aus dem Slicer wird auch bei geschlossenem Fenster versioniert.
+- **Deutsch und Englisch**, hell und dunkel, komplett per Tastatur bedienbar.
 
 ![Detailansicht mit 3D-Vorschau](docs/images/detail.png)
 

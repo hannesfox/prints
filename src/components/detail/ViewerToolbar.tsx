@@ -1,7 +1,7 @@
 import { Box } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ViewPreset } from "@/store/detail";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 const VIEWS: { id: ViewPreset; label: string }[] = [
   { id: "front", label: t.viewer.viewFront },

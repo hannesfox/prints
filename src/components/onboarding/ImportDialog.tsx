@@ -5,7 +5,7 @@ import { useStartImport } from "@/hooks/useImport";
 import { useSetLibraryPath, useSettings } from "@/hooks/useSettings";
 import { errorMessage } from "@/lib/errors";
 import { useImportStore } from "@/store/import";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 import { ImportPanel } from "./ImportPanel";
 
 /** Ordnerwechsel: Vorschau → Bestätigen → Bibliothek öffnen und einlesen. */

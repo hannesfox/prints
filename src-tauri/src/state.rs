@@ -48,6 +48,10 @@ pub struct AppState {
     analysis_again: AtomicBool,
     /// Zwischengespeicherte Slicer-Erkennung
     detected_slicers: Mutex<Option<Vec<SlicerInfo>>>,
+    /// Vom Frontend aufgelöste Oberflächensprache (`de` / `en`) für das Tray-Menü
+    ui_language: Mutex<String>,
+    /// Tray-Menü muss neu aufgebaut werden (gebündelt, siehe `tray::refresh_soon`)
+    pub(crate) tray_dirty: AtomicBool,
 }
 
 /// Markiert einen laufenden Import; gibt die Sperre beim Verwerfen frei.
@@ -75,7 +79,31 @@ impl AppState {
             analysis_running: AtomicBool::new(false),
             analysis_again: AtomicBool::new(false),
             detected_slicers: Mutex::new(None),
+            ui_language: Mutex::new("de".into()),
+            tray_dirty: AtomicBool::new(false),
         }
+    }
+
+    pub fn ui_language(&self) -> String {
+        self.ui_language
+            .lock()
+            .map(|l| l.clone())
+            .unwrap_or_else(|_| "de".into())
+    }
+
+    /// Nur `de` und `en` – alles andere fällt auf Deutsch zurück.
+    pub fn set_ui_language(&self, lang: &str) -> Result<(), AppError> {
+        let lang = if lang == "en" { "en" } else { "de" };
+        *self.ui_language.lock().map_err(|_| poisoned())? = lang.into();
+        Ok(())
+    }
+
+    /// Merkt Ordner und Zeitpunkt der letzten erfolgreichen Sicherung.
+    pub fn record_backup(&self, dir: &Path) -> Result<Settings, AppError> {
+        let mut s = self.settings.lock().map_err(|_| poisoned())?;
+        s.backup_dir = Some(dir.to_path_buf());
+        s.last_backup_at = Some(crate::vcs::now_iso());
+        Ok(s.clone())
     }
 
     /// Öffnet beim Start die zuletzt verwendete Bibliothek. Fehler werden gemerkt

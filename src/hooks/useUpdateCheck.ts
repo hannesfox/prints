@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { toast } from "sonner";
 import { useUpdaterStore } from "@/store/updater";
 import { useUiStore } from "@/store/ui";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 /** Kurz nach dem Start einmal still nach Updates suchen. */
 const STARTUP_DELAY_MS = 5_000;

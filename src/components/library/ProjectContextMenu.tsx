@@ -15,7 +15,7 @@ import { useReveal } from "@/hooks/useSlicers";
 import { fileManagerName, isMac } from "@/lib/platform";
 import { useActionStore } from "@/store/actions";
 import { useDetailStore } from "@/store/detail";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 const mod = isMac ? "⌘" : "Strg+";
 

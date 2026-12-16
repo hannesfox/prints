@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import { Tag } from "lucide-react";
 import type { VersionInfo } from "@/api/types";
+import { versionMessage } from "@/lib/versionMessage";
 import { formatVersionDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 interface Props {
   /** Neueste zuerst */
@@ -56,7 +57,7 @@ export function VersionTimeline({ versions, selectedId, compareIds, onSelect, on
                 <span className="truncate text-xs text-muted-foreground">{formatVersionDate(v.createdAt, now, words)}</span>
                 {v.isHead && <span className="ml-auto text-[10px] font-medium text-primary uppercase">{t.versions.current}</span>}
               </div>
-              <p className="truncate text-xs text-muted-foreground">{v.message}</p>
+              <p className="truncate text-xs text-muted-foreground">{versionMessage(v.message)}</p>
               {(v.label || v.restoredFromNumber !== null) && (
                 <div className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
                   {v.label && (

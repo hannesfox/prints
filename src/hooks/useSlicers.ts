@@ -5,7 +5,7 @@ import * as api from "@/api/commands";
 import type { FileKind, SlicerInfo } from "@/api/types";
 import { errorMessage } from "@/lib/errors";
 import { defaultSlicerFor, nameFromPath } from "@/lib/slicers";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 import { queryKeys, useSettings } from "./useSettings";
 
 export const useSlicers = () => useQuery({ queryKey: ["slicers"], queryFn: () => api.listSlicers(), staleTime: Infinity });

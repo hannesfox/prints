@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import * as api from "@/api/commands";
 import { errorMessage } from "@/lib/errors";
 import { formatBytes } from "@/lib/format";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 export const useStorageStats = () => useQuery({ queryKey: ["storage"], queryFn: api.historyStorageStats });
 

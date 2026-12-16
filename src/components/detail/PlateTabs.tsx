@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 /** Platten-Auswahl für 3MF-Projekte mit mehreren Platten. */
 export function PlateTabs({

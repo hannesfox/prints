@@ -2,7 +2,7 @@ import { Monitor, Moon, Sun } from "lucide-react";
 import type { Theme } from "@/api/types";
 import { useSettings, useUpdateSettings } from "@/hooks/useSettings";
 import { cn } from "@/lib/utils";
-import { t } from "@/i18n/de";
+import { t } from "@/i18n";
 
 const OPTIONS: { value: Theme; label: string; icon: typeof Sun }[] = [
   { value: "system", label: t.settings.themeSystem, icon: Monitor },
