@@ -1,5 +1,6 @@
 // Einziger Ort für invoke()-Aufrufe.
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import type { Language } from "@/i18n";
 import type {
   GcReport,
   ImportOptions,
@@ -181,4 +182,4 @@ export const importDropped = (paths: string[], projectId: string | null) =>
 export const createBackup = (targetDir: string) => invoke<BackupReport>("create_backup", { targetDir });
 
 /** Aufgelöste Oberflächensprache fürs Tray-Menü. */
-export const setUiLanguage = (language: "de" | "en") => invoke<void>("set_ui_language", { language });
+export const setUiLanguage = (language: Language) => invoke<void>("set_ui_language", { language });

@@ -319,6 +319,8 @@ export const de = {
     chooseOther: "Anderen Ordner wählen…",
     /** date-fns-Format für das Datum unter den Kacheln */
     tileDateFormat: "d. MMM yyyy",
+    /** date-fns-Format für die Monatsüberschriften */
+    monthFormat: "LLLL yyyy",
   },
   settings: {
     title: "Einstellungen",
@@ -424,6 +426,12 @@ export const de = {
     toast: (v: string) => `Prints ${v} ist verfügbar`,
     toastHint: "Das Update wird geladen und Prints danach neu gestartet.",
     notes: "Neuerungen",
+  },
+  whatsNew: {
+    title: (v: string) => `Neu in Prints ${v}`,
+    intro: "Das hat sich seit deinem letzten Update verbessert:",
+    version: (v: string) => `Version ${v}`,
+    ok: "OK",
   },
   /** Fehlercodes des Backends → Text. Deutsch: Backend-Text direkt verwenden. */
   errors: {} as Record<string, string>,

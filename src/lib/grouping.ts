@@ -17,7 +17,7 @@ export function monthKey(iso: string): string {
 
 /** „Dezember 2026“ */
 export function monthLabel(iso: string): string {
-  return format(new Date(iso), "LLLL yyyy", { locale: dateLocale });
+  return format(new Date(iso), t.library.monthFormat, { locale: dateLocale });
 }
 
 /**

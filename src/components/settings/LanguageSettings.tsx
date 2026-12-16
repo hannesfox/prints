@@ -1,14 +1,13 @@
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useSettings, useUpdateSettings } from "@/hooks/useSettings";
-import { type LanguagePref, readLanguagePref, storeLanguagePref, t } from "@/i18n";
+import { LANGUAGES, type Language, type LanguagePref, readLanguagePref, storeLanguagePref, t } from "@/i18n";
 import { platformKey } from "@/lib/platform";
 
-const LANGUAGES: { value: LanguagePref; label: string }[] = [
+// Sprachnamen immer in der eigenen Sprache
+const OPTIONS: { value: LanguagePref; label: string }[] = [
   { value: "system", label: t.settings.languageSystem },
-  // Sprachnamen immer in der eigenen Sprache
-  { value: "de", label: "Deutsch" },
-  { value: "en", label: "English" },
+  ...(Object.keys(LANGUAGES) as Language[]).map((value) => ({ value, label: LANGUAGES[value].name })),
 ];
 
 /** Sprache (lädt die Oberfläche neu) und Hintergrundbetrieb. */
@@ -31,7 +30,7 @@ export function LanguageSettings() {
             window.location.reload();
           }}
         >
-          {LANGUAGES.map((l) => (
+          {OPTIONS.map((l) => (
             <option key={l.value} value={l.value}>
               {l.label}
             </option>

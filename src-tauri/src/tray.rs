@@ -31,14 +31,88 @@ pub struct TrayTexts {
     pub quit: &'static str,
 }
 
+/// Sprachen des Tray-Menüs (wie `src/i18n/index.ts`).
+pub const LANGUAGES: [&str; 12] = [
+    "de", "en", "bs", "cs", "es", "fr", "it", "hu", "pl", "pt", "zh", "ja",
+];
+
+const fn tt(
+    open: &'static str,
+    recent: &'static str,
+    none: &'static str,
+    quit: &'static str,
+) -> TrayTexts {
+    TrayTexts {
+        open,
+        recent,
+        none,
+        quit,
+    }
+}
+
 pub fn texts(lang: &str) -> TrayTexts {
     match lang {
-        "en" => TrayTexts {
-            open: "Open Prints",
-            recent: "Recently Added",
-            none: "No projects yet",
-            quit: "Quit Prints",
-        },
+        "en" => tt(
+            "Open Prints",
+            "Recently Added",
+            "No projects yet",
+            "Quit Prints",
+        ),
+        "bs" => tt(
+            "Otvori Prints",
+            "Nedavno dodano",
+            "Još nema projekata",
+            "Zatvori Prints",
+        ),
+        "cs" => tt(
+            "Otevřít Prints",
+            "Nedávno přidané",
+            "Zatím žádné projekty",
+            "Ukončit Prints",
+        ),
+        "es" => tt(
+            "Abrir Prints",
+            "Añadidos recientemente",
+            "Aún no hay proyectos",
+            "Salir de Prints",
+        ),
+        "fr" => tt(
+            "Ouvrir Prints",
+            "Ajoutés récemment",
+            "Pas encore de projets",
+            "Quitter Prints",
+        ),
+        "it" => tt(
+            "Apri Prints",
+            "Aggiunti di recente",
+            "Ancora nessun progetto",
+            "Esci da Prints",
+        ),
+        "hu" => tt(
+            "Prints megnyitása",
+            "Nemrég hozzáadott",
+            "Még nincsenek projektek",
+            "Kilépés a Printsből",
+        ),
+        "pl" => tt(
+            "Otwórz Prints",
+            "Ostatnio dodane",
+            "Brak projektów",
+            "Zakończ Prints",
+        ),
+        "pt" => tt(
+            "Abrir o Prints",
+            "Adicionados recentemente",
+            "Ainda não há projetos",
+            "Sair do Prints",
+        ),
+        "zh" => tt("打开 Prints", "最近添加", "还没有项目", "退出 Prints"),
+        "ja" => tt(
+            "Prints を開く",
+            "最近追加した項目",
+            "まだプロジェクトがありません",
+            "Prints を終了",
+        ),
         _ => TrayTexts {
             open: "Prints öffnen",
             recent: "Zuletzt hinzugefügt",
@@ -218,7 +292,18 @@ mod tests {
     fn texts_per_language_with_german_fallback() {
         assert_eq!(texts("en").recent, "Recently Added");
         assert_eq!(texts("de").recent, "Zuletzt hinzugefügt");
-        assert_eq!(texts("fr"), texts("de"));
+        assert_eq!(texts("fr").quit, "Quitter Prints");
+        assert_eq!(texts("xx"), texts("de"));
+        for lang in LANGUAGES {
+            let t = texts(lang);
+            assert!(
+                !t.open.is_empty()
+                    && !t.recent.is_empty()
+                    && !t.none.is_empty()
+                    && !t.quit.is_empty()
+            );
+            assert!(lang == "de" || t != texts("de"), "{lang} fehlt");
+        }
     }
 
     #[test]

@@ -307,6 +307,7 @@ export const en: Messages = {
     loadError: "The projects could not be loaded.",
     chooseOther: "Choose another folder…",
     tileDateFormat: "MMM d, yyyy",
+    monthFormat: "LLLL yyyy",
   },
   settings: {
     title: "Settings",
@@ -412,6 +413,12 @@ export const en: Messages = {
     toast: (v: string) => `Prints ${v} is available`,
     toastHint: "The update is downloaded and Prints restarts afterwards.",
     notes: "What's new",
+  },
+  whatsNew: {
+    title: (v: string) => `New in Prints ${v}`,
+    intro: "Here's what has improved since your last update:",
+    version: (v: string) => `Version ${v}`,
+    ok: "OK",
   },
   errors: {
     invalid_library_path: "The folder doesn't exist or isn't a folder.",

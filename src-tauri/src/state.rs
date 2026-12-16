@@ -91,9 +91,13 @@ impl AppState {
             .unwrap_or_else(|_| "de".into())
     }
 
-    /// Nur `de` und `en` – alles andere fällt auf Deutsch zurück.
+    /// Nur Sprachen aus `tray::LANGUAGES` – alles andere fällt auf Deutsch zurück.
     pub fn set_ui_language(&self, lang: &str) -> Result<(), AppError> {
-        let lang = if lang == "en" { "en" } else { "de" };
+        let lang = if crate::tray::LANGUAGES.contains(&lang) {
+            lang
+        } else {
+            "de"
+        };
         *self.ui_language.lock().map_err(|_| poisoned())? = lang.into();
         Ok(())
     }

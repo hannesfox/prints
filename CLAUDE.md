@@ -815,6 +815,7 @@ Thumbs.db
    - **Major** (`0.x → 1.0.0`): erste stabile Version bzw. inkompatible Änderungen (z. B. DB-Format ohne Migration)
 4. Version an **allen drei Stellen identisch** setzen: `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` (danach `cargo check`, damit `Cargo.lock` aktualisiert wird).
 5. `CHANGELOG.md` ergänzen (Abschnitt `## [x.y.z] – JJJJ-MM-TT` mit Hinzugefügt / Geändert / Behoben, auf Deutsch, aus den Commits seit dem letzten Tag zusammengefasst).
+   Zusätzlich für Releases mit sichtbaren Neuerungen einen Eintrag oben in `src/whatsnew/releaseNotes.ts` anlegen (3–7 kurze Punkte aus Nutzersicht, in **allen** Sprachen aus `src/i18n/index.ts`; der Test prüft das). Diese Übersicht zeigt die App nach dem Update einmalig an. Reine Fehlerbehebungs-Releases dürfen ohne Eintrag bleiben.
 6. Commit: `chore(release): vX.Y.Z`
 7. `git push origin main` – **keinen** Tag selbst anlegen; den Tag `vX.Y.Z` erstellt der Workflow beim Release.
 8. Dem Nutzer melden: gepushte Version und Link `https://github.com/hannesfox/prints/actions`. Falls `gh` verfügbar ist, mit `gh run watch` den Lauf verfolgen und das Ergebnis berichten.

@@ -24,7 +24,8 @@ Prints ist eine Bibliothek für deine 3D-Druckdateien.
 - **Aufgeräumt:** Die Ansicht „Duplikate“ zeigt Dateien mit identischem Inhalt.
 - **Gesichert:** Die ganze Bibliothek samt Verlauf mit einem Klick als ZIP sichern (Einstellungen → Bibliothek). Wiederherstellen: ZIP entpacken und den Ordner als Bibliothek wählen.
 - **Läuft im Hintergrund:** Mit Symbol in der Menüleiste bzw. Taskleiste und „Zuletzt hinzugefügt“; Speichern aus dem Slicer wird auch bei geschlossenem Fenster versioniert.
-- **Deutsch und Englisch**, hell und dunkel, komplett per Tastatur bedienbar.
+- **12 Sprachen** (Deutsch, Englisch, Bosnisch, Tschechisch, Spanisch, Französisch, Italienisch, Ungarisch, Polnisch, Portugiesisch, Chinesisch, Japanisch), hell und dunkel, komplett per Tastatur bedienbar.
+- **Was ist neu:** Nach einem Update zeigt Prints einmal kurz, was sich verbessert hat.
 
 ![Detailansicht mit 3D-Vorschau](docs/images/detail.png)
 
