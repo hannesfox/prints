@@ -404,6 +404,11 @@ export const fr: Messages = {
     ignoredNone: "Aucun",
     unignore: "Rajouter",
   },
+  crash: {
+    title: "Un problème est survenu",
+    text: "Tes fichiers et leur historique ne sont pas concernés. Les détails se trouvent dans les journaux.",
+    reload: "Recharger l’interface",
+  },
   logs: {
     open: "Ouvrir les journaux",
     title: "Dépannage",

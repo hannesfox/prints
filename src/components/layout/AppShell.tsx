@@ -10,6 +10,8 @@ import { SortMenu } from "@/components/search/SortMenu";
 import { ImportDialog } from "@/components/onboarding/ImportDialog";
 import { LibraryOpenError } from "@/components/library/LibraryOpenError";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
+import { CrashNotice } from "@/components/error/CrashNotice";
+import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { ProjectDialogs } from "@/components/library/actions/ProjectDialogs";
 import { useLibraryStatus } from "@/hooks/useSettings";
 import { DuplicatesView } from "@/components/duplicates/DuplicatesView";
@@ -93,13 +95,37 @@ export function AppShell() {
           )}
         </header>
         {hasProjects && !showDuplicates && <FilterBar />}
-        <div className="min-h-0 flex-1 overflow-hidden">{content}</div>
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <ErrorBoundary
+            area="Bibliothek"
+            resetKey={`${view}/${filter}`}
+            fallback={(retry) => (
+              <CrashNotice title={t.crash.title} text={t.crash.text} actionLabel={t.updater.retry} onAction={retry} />
+            )}
+          >
+            {content}
+          </ErrorBoundary>
+        </div>
         {/* Raster bleibt darunter erhalten (Scrollposition) */}
         {detailOpen && (
           <div className="absolute inset-0 z-20 flex bg-background">
-            <Suspense fallback={null}>
-              <DetailView />
-            </Suspense>
+            <ErrorBoundary
+              area="Detailansicht"
+              resetKey={detailProjectId}
+              fallback={(retry) => (
+                <CrashNotice
+                  title={t.crash.title}
+                  text={t.crash.text}
+                  actionLabel={t.updater.retry}
+                  onAction={retry}
+                  onBack={() => useDetailStore.getState().close()}
+                />
+              )}
+            >
+              <Suspense fallback={null}>
+                <DetailView />
+              </Suspense>
+            </ErrorBoundary>
           </div>
         )}
         {dragging && <DropOverlay projectName={detailOpen ? (detailProject?.name ?? null) : null} />}

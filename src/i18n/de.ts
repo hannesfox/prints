@@ -404,6 +404,11 @@ export const de = {
     ignoredNone: "Keine",
     unignore: "Wieder aufnehmen",
   },
+  crash: {
+    title: "Hier ist etwas schiefgelaufen",
+    text: "Deine Dateien und der Verlauf sind davon nicht betroffen. Details stehen in den Logs.",
+    reload: "Oberfläche neu laden",
+  },
   logs: {
     open: "Logs öffnen",
     title: "Fehlersuche",

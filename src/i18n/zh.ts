@@ -380,6 +380,11 @@ export const zh: Messages = {
     ignoredNone: "无",
     unignore: "重新添加",
   },
+  crash: {
+    title: "此处出现问题",
+    text: "你的文件和历史记录不受影响。详细信息请查看日志。",
+    reload: "重新加载界面",
+  },
   logs: {
     open: "打开日志",
     title: "故障排除",

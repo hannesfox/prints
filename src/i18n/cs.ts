@@ -414,6 +414,11 @@ export const cs: Messages = {
     ignoredNone: "Žádné",
     unignore: "Znovu přidat",
   },
+  crash: {
+    title: "Něco se tu pokazilo",
+    text: "Tvých souborů ani historie se to netýká. Podrobnosti jsou v protokolech.",
+    reload: "Znovu načíst rozhraní",
+  },
   logs: {
     open: "Otevřít protokoly",
     title: "Řešení potíží",

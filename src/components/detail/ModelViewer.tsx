@@ -5,6 +5,8 @@ import { useModel } from "@/hooks/useDetail";
 import { useResolvedTheme } from "@/hooks/useTheme";
 import type { CameraLink } from "@/three/cameraLink";
 import { LARGE_TRIANGLES, plateModel } from "@/three/loaders";
+import { CrashNotice } from "@/components/error/CrashNotice";
+import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { PlateTabs } from "./PlateTabs";
 import { ModelScene } from "@/three/ModelScene";
 import type { ViewPreset } from "@/store/detail";
@@ -27,7 +29,7 @@ function Notice({ icon, text }: { icon: ReactNode; text: string }) {
   );
 }
 
-export function ModelViewer({ versionId, kind, link, toolbar = true }: Props) {
+function Viewer({ versionId, kind, link, toolbar = true }: Props) {
   const { data: model, isLoading, error } = useModel(versionId, kind);
   const [view, setView] = useState<ViewPreset>("iso");
   const [nonce, setNonce] = useState(0);
@@ -94,5 +96,18 @@ export function ModelViewer({ versionId, kind, link, toolbar = true }: Props) {
         </p>
       )}
     </div>
+  );
+}
+
+/** 3D-Ansicht einer Version. Stürzt die Darstellung ab, bleibt der Rest (Verlauf, Export …) bedienbar. */
+export function ModelViewer(props: Props) {
+  return (
+    <ErrorBoundary
+      area="3D-Ansicht"
+      resetKey={props.versionId}
+      fallback={(retry) => <CrashNotice title={t.viewer.error} actionLabel={t.updater.retry} onAction={retry} />}
+    >
+      <Viewer {...props} />
+    </ErrorBoundary>
   );
 }

@@ -391,6 +391,11 @@ export const ja: Messages = {
     ignoredNone: "なし",
     unignore: "再度追加",
   },
+  crash: {
+    title: "問題が発生しました",
+    text: "ファイルと履歴には影響ありません。詳細はログをご確認ください。",
+    reload: "画面を再読み込み",
+  },
   logs: {
     open: "ログを開く",
     title: "トラブルシューティング",

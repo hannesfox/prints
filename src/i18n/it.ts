@@ -398,6 +398,11 @@ export const it: Messages = {
     ignoredNone: "Nessuna",
     unignore: "Aggiungi di nuovo",
   },
+  crash: {
+    title: "Qualcosa è andato storto",
+    text: "I tuoi file e la cronologia non sono interessati. I dettagli sono nei log.",
+    reload: "Ricarica l’interfaccia",
+  },
   logs: {
     open: "Apri i log",
     title: "Risoluzione dei problemi",

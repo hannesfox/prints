@@ -416,6 +416,11 @@ export const bs: Messages = {
     ignoredNone: "Nema",
     unignore: "Ponovo dodaj",
   },
+  crash: {
+    title: "Ovdje je nešto pošlo po zlu",
+    text: "Tvoje datoteke i historija nisu pogođene. Detalji su u zapisima.",
+    reload: "Ponovo učitaj sučelje",
+  },
   logs: {
     open: "Otvori zapise",
     title: "Rješavanje problema",

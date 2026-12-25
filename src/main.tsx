@@ -3,7 +3,9 @@ import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { error as logError } from "@tauri-apps/plugin-log";
 import { setUiLanguage } from "@/api/commands";
-import { language } from "@/i18n";
+import { language, t } from "@/i18n";
+import { CrashNotice } from "@/components/error/CrashNotice";
+import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import App from "./App";
@@ -29,7 +31,19 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <TooltipProvider delayDuration={400}>
-        <App />
+        <ErrorBoundary
+          area="App"
+          fallback={() => (
+            <CrashNotice
+              title={t.crash.title}
+              text={t.crash.text}
+              actionLabel={t.crash.reload}
+              onAction={() => window.location.reload()}
+            />
+          )}
+        >
+          <App />
+        </ErrorBoundary>
         <Toaster position="bottom-right" />
       </TooltipProvider>
     </QueryClientProvider>

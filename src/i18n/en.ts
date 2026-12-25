@@ -391,6 +391,11 @@ export const en: Messages = {
     ignoredNone: "None",
     unignore: "Add back",
   },
+  crash: {
+    title: "Something went wrong here",
+    text: "Your files and their history are not affected. Details are in the logs.",
+    reload: "Reload interface",
+  },
   logs: {
     open: "Open logs",
     title: "Troubleshooting",

@@ -397,6 +397,11 @@ export const es: Messages = {
     ignoredNone: "Ninguna",
     unignore: "Volver a añadir",
   },
+  crash: {
+    title: "Algo ha salido mal",
+    text: "Tus archivos y su historial no se ven afectados. Los detalles están en los registros.",
+    reload: "Recargar la interfaz",
+  },
   logs: {
     open: "Abrir registros",
     title: "Solución de problemas",

@@ -392,6 +392,11 @@ export const hu: Messages = {
     ignoredNone: "Nincs",
     unignore: "Visszavétel",
   },
+  crash: {
+    title: "Itt valami hiba történt",
+    text: "A fájljaidat és az előzményeket ez nem érinti. A részletek a naplókban találhatók.",
+    reload: "Felület újratöltése",
+  },
   logs: {
     open: "Naplók megnyitása",
     title: "Hibaelhárítás",

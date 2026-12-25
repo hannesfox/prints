@@ -407,6 +407,11 @@ export const pl: Messages = {
     ignoredNone: "Brak",
     unignore: "Dodaj ponownie",
   },
+  crash: {
+    title: "Coś poszło nie tak",
+    text: "Twoje pliki i ich historia są bezpieczne. Szczegóły znajdziesz w logach.",
+    reload: "Wczytaj interfejs ponownie",
+  },
   logs: {
     open: "Otwórz logi",
     title: "Rozwiązywanie problemów",

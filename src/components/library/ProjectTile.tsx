@@ -6,6 +6,7 @@ import { tileDate } from "@/lib/grouping";
 import { cn } from "@/lib/utils";
 import { useDetailStore } from "@/store/detail";
 import { useUiStore } from "@/store/ui";
+import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { canHover } from "./hover";
 import { ProjectContextMenu } from "./ProjectContextMenu";
 
@@ -104,9 +105,11 @@ export const ProjectTile = memo(function ProjectTile({ project, dateField }: Pro
       >
         <Preview project={project} />
         {live && (
-          <Suspense fallback={null}>
-            <HoverPreview project={project} />
-          </Suspense>
+          <ErrorBoundary area="Live-Vorschau" fallback={() => null}>
+            <Suspense fallback={null}>
+              <HoverPreview project={project} />
+            </Suspense>
+          </ErrorBoundary>
         )}
         <div className="absolute top-1.5 left-1.5 flex gap-1">
           {project.kinds.map((k) => (
