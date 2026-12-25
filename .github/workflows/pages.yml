@@ -1,4 +1,4 @@
-# Veröffentlicht nur die Webseite (docs/index.html) auf GitHub Pages.
+# Veröffentlicht nur die Webseite (docs/index.html, docs/guide.html, docs/guide/) auf GitHub Pages.
 # Baut keine App und legt kein Release an – das macht main.yml.
 name: Webseite
 
@@ -7,6 +7,8 @@ on:
     branches: [main]
     paths:
       - docs/index.html
+      - docs/guide.html
+      - docs/guide/**
       - .github/workflows/pages.yml
   workflow_dispatch:
 
@@ -32,7 +34,7 @@ jobs:
       - name: Nur die Webseite zusammenstellen
         run: |
           mkdir _site
-          cp docs/index.html _site/
+          cp -r docs/index.html docs/guide.html docs/guide _site/
       - uses: actions/upload-pages-artifact@v5
       - id: deployment
         uses: actions/deploy-pages@v5

@@ -187,3 +187,9 @@ Kurz und datiert. Abweichungen von CLAUDE.md und nicht dort geregelte Entscheidu
 ## 2026-12-25 – Webseite über eigenen Workflow
 
 - `docs/index.html` geht per `pages.yml` auf GitHub Pages; veröffentlicht wird nur diese Datei, nicht der übrige `docs/`-Ordner. `main.yml` ignoriert `docs/**`, damit Webseiten-Änderungen keinen App-Build auslösen.
+
+## 2026-12-25 – Anleitung auf der Webseite
+
+- **Eigene Seite `docs/guide.html`** mit Installation (Windows, macOS, Linux) und Bedienung in allen 13 Sprachen, verlinkt von `docs/index.html`. Die Namen der Knöpfe stammen aus `src/i18n/*.ts`; ändert sich dort eine Beschriftung, muss die Anleitung mitgezogen werden.
+- **Bilder als eigene Dateien** in `docs/guide/<Sprache>-<Bild>.webp` statt eingebettet: 78 Bilder, zusammen rund 3 MB, geladen werden nur die der gewählten Sprache.
+- **Bei jedem Release** Versionsnummer und Download-Links in beiden Seiten anpassen.
