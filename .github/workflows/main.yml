@@ -3,6 +3,10 @@ name: Build & Release
 on:
   push:
     branches: [main]
+    # Reine Webseiten-/Doku-Änderungen bauen keine App (siehe pages.yml)
+    paths-ignore:
+      - 'docs/**'
+      - .github/workflows/pages.yml
   workflow_dispatch:
 
 concurrency:

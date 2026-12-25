@@ -832,12 +832,18 @@ Ablauf:
 
 Auch manuell startbar (`workflow_dispatch`).
 
+Die Webseite (`docs/index.html`, https://hannesfox.github.io/prints/) veröffentlicht ein eigener Workflow, `.github/workflows/pages.yml`. Pushes, die nur `docs/` ändern, lösen den App-Build nicht aus.
+
 ```yaml
 name: Build & Release
 
 on:
   push:
     branches: [main]
+    # Reine Webseiten-/Doku-Änderungen bauen keine App (siehe pages.yml)
+    paths-ignore:
+      - 'docs/**'
+      - .github/workflows/pages.yml
   workflow_dispatch:
 
 concurrency:

@@ -183,3 +183,7 @@ Kurz und datiert. Abweichungen von CLAUDE.md und nicht dort geregelte Entscheidu
 - **Error Boundaries** (`src/components/error/`): um App, Bibliothek, Detailansicht, 3D-Ansicht und Live-Vorschau der Kachel. Es fällt immer nur der kleinste betroffene Bereich aus; die Live-Vorschau verschwindet still, das Vorschaubild bleibt. Fehler landen mit Komponentenpfad im App-Log. Ein Wechsel von Version, Projekt oder Ansicht versucht es automatisch neu. Eigene kleine Klasse statt `react-error-boundary`.
 - **CI:** zusätzlicher Job `check-desktop` (Clippy + Rust-Tests) auf Windows und macOS. Ein Release entsteht nur, wenn alle drei Systeme grün sind.
 - **Windows-Manifest:** `build.rs` lässt den Linker das Manifest (`src-tauri/windows-app-manifest.xml`, identisch mit dem von tauri-build) einbetten, damit auch die Testprogramme Common Controls 6 bekommen. Auf Windows noch nicht getestet; das zeigt der erste CI-Lauf.
+
+## 2026-12-25 – Webseite über eigenen Workflow
+
+- `docs/index.html` geht per `pages.yml` auf GitHub Pages; veröffentlicht wird nur diese Datei, nicht der übrige `docs/`-Ordner. `main.yml` ignoriert `docs/**`, damit Webseiten-Änderungen keinen App-Build auslösen.
