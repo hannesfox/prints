@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   check:
-    name: Prüfungen
+    name: Prüfungen (Linux)
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
@@ -42,9 +42,44 @@ jobs:
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
       - run: cargo test --manifest-path src-tauri/Cargo.toml
 
+  # Plattformcode (Dateisperren, Pfade, Slicer-Erkennung) auf den echten Systemen
+  # prüfen. Formatierung, TypeScript und Vitest laufen nur im Linux-Job.
+  check-desktop:
+    name: Prüfungen (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            platform: windows-latest
+          - name: macOS
+            platform: macos-latest
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build   # erzeugt dist/, das Tauri beim Rust-Build erwartet
+      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+
   version:
     name: Version prüfen
-    needs: check
+    needs: [check, check-desktop]
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.v.outputs.version }}

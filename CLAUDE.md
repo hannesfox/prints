@@ -826,6 +826,7 @@ Möchte der Nutzer **ohne Release** pushen (z. B. „push, aber kein Release“)
 
 Ablauf:
 1. **check** – fmt, clippy, Rust-Tests, TypeScript-Prüfung, Vitest (Ubuntu).
+   **check-desktop** – clippy und Rust-Tests zusätzlich auf Windows und macOS. Ohne beide grünen Jobs kein Release.
 2. **version** – liest die Version aus `tauri.conf.json` und prüft, ob der Tag `v<Version>` schon existiert.
 3. **release** – nur wenn die Version neu ist: baut parallel für Windows (x64), macOS (Apple Silicon + Intel) und Linux (x64) und veröffentlicht ein GitHub-Release `vX.Y.Z` mit allen Installern.
 
