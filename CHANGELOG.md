@@ -2,7 +2,12 @@
 
 Alle nennenswerten Änderungen an Prints. Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
-## [Unveröffentlicht]
+## [0.5.1] – 2026-12-25
+
+Ohne eigene Installer, die Änderungen kommen mit dem nächsten Release.
+
+### Hinzugefügt
+- Webseite zu Prints (`docs/index.html`).
 
 ### Behoben
 - Stürzt ein Teil der Oberfläche ab (etwa die 3D-Ansicht bei einer defekten Datei), bleibt der Rest von Prints bedienbar. Statt eines leeren Fensters erscheint ein Hinweis mit „Erneut versuchen“ und „Logs öffnen“.
