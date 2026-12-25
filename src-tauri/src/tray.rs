@@ -32,8 +32,8 @@ pub struct TrayTexts {
 }
 
 /// Sprachen des Tray-Menüs (wie `src/i18n/index.ts`).
-pub const LANGUAGES: [&str; 12] = [
-    "de", "en", "bs", "cs", "es", "fr", "it", "hu", "pl", "pt", "zh", "ja",
+pub const LANGUAGES: [&str; 13] = [
+    "de", "en", "bs", "cs", "es", "fr", "it", "hu", "pl", "pt", "uk", "zh", "ja",
 ];
 
 const fn tt(
@@ -105,6 +105,12 @@ pub fn texts(lang: &str) -> TrayTexts {
             "Adicionados recentemente",
             "Ainda não há projetos",
             "Sair do Prints",
+        ),
+        "uk" => tt(
+            "Відкрити Prints",
+            "Нещодавно додані",
+            "Проєктів ще немає",
+            "Завершити Prints",
         ),
         "zh" => tt("打开 Prints", "最近添加", "还没有项目", "退出 Prints"),
         "ja" => tt(

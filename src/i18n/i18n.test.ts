@@ -19,6 +19,7 @@ describe("resolveLanguage", () => {
     expect(resolveLanguage("system", ["zh-Hans-CN"])).toBe("zh");
     expect(resolveLanguage("system", ["sv-SE", "cs-CZ"])).toBe("cs");
     expect(resolveLanguage("system", ["hr-HR"])).toBe("bs");
+    expect(resolveLanguage("system", ["uk-UA"])).toBe("uk");
     expect(resolveLanguage("system", ["sv-SE"])).toBe("en");
     expect(resolveLanguage("system", [])).toBe("en");
   });
@@ -66,6 +67,9 @@ describe("Übersetzungen", () => {
     expect(LANGUAGES.pl.messages.library.projectCount(22)).toBe("22 projekty");
     expect(LANGUAGES.pl.messages.library.projectCount(25)).toBe("25 projektów");
     expect(LANGUAGES.bs.messages.library.projectCount(21)).toBe("21 projekat");
+    expect(LANGUAGES.uk.messages.library.projectCount(21)).toBe("21 проєкт");
+    expect(LANGUAGES.uk.messages.library.projectCount(3)).toBe("3 проєкти");
+    expect(LANGUAGES.uk.messages.library.projectCount(11)).toBe("11 проєктів");
   });
 });
 

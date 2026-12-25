@@ -15,6 +15,7 @@ import {
   ja as dateJa,
   pl as datePl,
   ptBR as datePt,
+  uk as dateUk,
   zhCN as dateZh,
 } from "date-fns/locale";
 import { bs } from "./bs";
@@ -28,6 +29,7 @@ import { it } from "./it";
 import { ja } from "./ja";
 import { pl } from "./pl";
 import { pt } from "./pt";
+import { uk } from "./uk";
 import { zh } from "./zh";
 
 export type { Messages };
@@ -52,6 +54,7 @@ export const LANGUAGES = {
   hu: { name: "Magyar", messages: hu, locale: "hu-HU", date: dateHu },
   pl: { name: "Polski", messages: pl, locale: "pl-PL", date: datePl },
   pt: { name: "Português (Brasil)", messages: pt, locale: "pt-BR", date: datePt },
+  uk: { name: "Українська", messages: uk, locale: "uk-UA", date: dateUk },
   zh: { name: "简体中文", messages: zh, locale: "zh-CN", date: dateZh },
   ja: { name: "日本語", messages: ja, locale: "ja-JP", date: dateJa },
 } satisfies Record<string, LanguageInfo>;

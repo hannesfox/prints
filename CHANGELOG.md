@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an Prints. Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [Unveröffentlicht]
+
+### Hinzugefügt
+- **Ukrainisch** als 13. Sprache, in der App, im Tray-Menü und auf der Webseite.
+
 ## [0.5.1] – 2026-12-25
 
 Ohne eigene Installer, die Änderungen kommen mit dem nächsten Release.
