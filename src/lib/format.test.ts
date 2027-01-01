@@ -46,5 +46,6 @@ describe("formatWeight", () => {
     expect(formatWeight(142.6)).toBe("143 g");
     expect(formatWeight(1240)).toBe("1,24 kg");
     expect(formatWeight(-1)).toBe("–");
+    expect(formatWeight(142.6, true)).toBe("≈ 143 g");
   });
 });

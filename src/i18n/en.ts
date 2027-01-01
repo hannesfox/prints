@@ -201,6 +201,9 @@ export const en: Messages = {
   meta: {
     print_time_s: "Print time",
     weight_g: "Weight",
+    weight_est_g: "Weight (estimated)",
+    weightHint:
+      "The slicer didn't save a weight. This value is estimated from shape, walls and infill, without supports. For exact weight and print time, export the G-code from the slicer into the project folder.",
     filament_type: "Material",
     printer: "Printer",
     slicer: "Slicer",

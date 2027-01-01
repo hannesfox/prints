@@ -11,6 +11,7 @@ use quick_xml::events::{BytesStart, Event};
 use quick_xml::Reader;
 use zip::ZipArchive;
 
+use super::weight::PrintSettings;
 use super::Analysis;
 
 /// Größere Vorschaubilder ignorieren (Schutz vor kaputten/manipulierten Dateien).
@@ -25,6 +26,14 @@ pub fn analyze(path: &Path) -> std::io::Result<Analysis> {
     let thumbnail_png = find_thumbnail(&mut zip);
     let mut meta = BTreeMap::new();
     read_meta(&mut zip, &mut meta);
+    if !meta.contains_key("weight_g") {
+        let settings = print_settings(&mut zip);
+        // Nur schätzen, wenn die Einstellungen da sind; Fehler in der Geometrie ignorieren.
+        let grams = settings.and_then(|s| s.estimate(&super::threemf_mesh::extract(path).ok()?));
+        if let Some(g) = grams {
+            meta.insert("weight_est_g".into(), format!("{g:.2}"));
+        }
+    }
     Ok(Analysis {
         meta,
         thumbnail_png,
@@ -101,6 +110,14 @@ fn thumbnail_relationship(xml: &[u8]) -> Option<String> {
         }
         buf.clear();
     }
+}
+
+fn print_settings<R: Read + Seek>(zip: &mut ZipArchive<R>) -> Option<PrintSettings> {
+    if let Some(json) = read_entry(zip, "Metadata/project_settings.config", MAX_CONFIG_BYTES) {
+        return PrintSettings::from_bambu(&json);
+    }
+    let text = read_entry(zip, "Metadata/Slic3r_PE.config", MAX_CONFIG_BYTES)?;
+    PrintSettings::from_prusa(&String::from_utf8_lossy(&text))
 }
 
 fn read_meta<R: Read + Seek>(zip: &mut ZipArchive<R>, meta: &mut BTreeMap<String, String>) {

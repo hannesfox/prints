@@ -205,6 +205,9 @@ export const pt: Messages = {
   meta: {
     print_time_s: "Tempo de impressão",
     weight_g: "Peso",
+    weight_est_g: "Peso (estimado)",
+    weightHint:
+      "O fatiador não salvou o peso. O valor é estimado pela forma, paredes e preenchimento, sem suportes. Para peso e tempo exatos, exporte o G-code para a pasta do projeto.",
     filament_type: "Material",
     printer: "Impressora",
     slicer: "Fatiador",

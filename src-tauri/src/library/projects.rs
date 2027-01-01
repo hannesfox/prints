@@ -1,6 +1,6 @@
 //! Projektlisten für das Bibliotheksraster: Sortierung, Filter, Paging.
 
-use super::stats::project_sum;
+use super::stats::{project_time, project_weight, project_weight_estimated};
 use rusqlite::types::Value;
 use serde::{Deserialize, Serialize};
 
@@ -81,6 +81,8 @@ pub struct ProjectSummary {
     /// Summe über die Dateien des Projekts, soweit der Slicer sie angibt.
     pub print_time_s: Option<f64>,
     pub weight_g: Option<f64>,
+    /// Gewicht ganz oder teilweise geschätzt
+    pub weight_estimated: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -101,7 +103,8 @@ impl LibraryService {
             .unwrap_or(0);
 
         let (where_sql, mut args) = crate::search::filter_sql(q);
-        let (time, weight) = (project_sum("print_time_s"), project_sum("weight_g"));
+        let (time, weight) = (project_time(), project_weight());
+        let estimated = project_weight_estimated();
         let by_time = format!("{time} DESC NULLS LAST, p.created_at DESC, p.id");
         let by_weight = format!("{weight} DESC NULLS LAST, p.created_at DESC, p.id");
         let order = match q.sort {
@@ -129,7 +132,7 @@ impl LibraryService {
                COALESCE((SELECT v.analyzed = 0 OR (t.path IS NULL AND v.thumbnail_failed = 0) FROM versions v WHERE v.id = q.cover), 0),
                (SELECT f.kind FROM versions v JOIN files f ON f.id = v.file_id WHERE v.id = q.cover),
                (SELECT v.size FROM versions v WHERE v.id = q.cover), q.cover_image,
-               q.print_time, q.weight FROM (
+               q.print_time, q.weight, q.estimated FROM (
                SELECT p.id, p.name, p.folder_name, p.created_at, p.updated_at, p.favorite,
                  (SELECT group_concat(DISTINCT f.kind) FROM files f
                     WHERE f.project_id = p.id AND f.deleted_at IS NULL) AS kinds,
@@ -143,7 +146,8 @@ impl LibraryService {
                       EXISTS (SELECT 1 FROM thumbnails t WHERE t.version_id = f.head_version_id) DESC,
                       (f.kind = '3mf') DESC, f.file_name COLLATE NOCASE
                     LIMIT 1) AS cover,
-                 p.cover_image, {time} AS print_time, {weight} AS weight
+                 p.cover_image, {time} AS print_time, {weight} AS weight,
+                 {estimated} AS estimated
                FROM projects p {where_sql}
                ORDER BY {order} LIMIT ? OFFSET ?
              ) q LEFT JOIN thumbnails t ON t.version_id = q.cover"
@@ -182,6 +186,7 @@ impl LibraryService {
                 cover_size: r.get::<_, Option<i64>>(13)?.map(|v| v as u64),
                 print_time_s: r.get(15)?,
                 weight_g: r.get(16)?,
+                weight_estimated: r.get(17)?,
             })
         })?;
         let items = rows.collect::<Result<Vec<_>, _>>()?;

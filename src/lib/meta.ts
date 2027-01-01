@@ -41,6 +41,8 @@ export function formatMetaValue(key: string, value: string): string {
       return Number.isFinite(n) ? formatPrintTime(n) : value;
     case "weight_g":
       return Number.isFinite(n) ? formatWeight(n) : value;
+    case "weight_est_g":
+      return Number.isFinite(n) ? formatWeight(n, true) : value;
     case "triangles":
     case "plates":
       return Number.isFinite(n) ? num(n) : value;
@@ -53,6 +55,9 @@ export function formatMetaValue(key: string, value: string): string {
   }
 }
 
+/** Hat der Slicer kein Gewicht gespeichert, sodass nur die Schätzung bleibt? */
+export const isWeightEstimated = (meta: Record<string, string>) => !meta.weight_g && !!meta.weight_est_g;
+
 /** Metadaten → geordnete Zeilen; Maße werden zu „B × T × H mm“ zusammengefasst. */
 export function metaRows(meta: Record<string, string>): MetaRow[] {
   const m: Record<string, string> = { ...meta };
@@ -61,10 +66,13 @@ export function metaRows(meta: Record<string, string>): MetaRow[] {
     m.size = `${dims.map((d) => num(d, 1)).join(" × ")} mm`;
   }
   const rows: MetaRow[] = [];
+  // Ohne Angabe des Slicers steht die Schätzung an der Stelle des Gewichts.
+  if (!m.weight_g && m.weight_est_g) m.weight_g = m.weight_est_g;
+  const estimated = isWeightEstimated(meta);
   for (const key of ORDER) {
     const value = m[key];
     if (value === undefined || value === "") continue;
-    rows.push({ key, label: metaLabel(key), value: key === "size" ? value : formatMetaValue(key, value) });
+    rows.push({ key, label: metaLabel(key), value: key === "size" ? value : formatMetaValue(key === "weight_g" && estimated ? "weight_est_g" : key, value) });
   }
   return rows;
 }

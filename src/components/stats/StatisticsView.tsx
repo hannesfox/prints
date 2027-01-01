@@ -71,7 +71,7 @@ export function StatisticsView() {
         {total && (
           <dl className="grid grid-cols-2 gap-3">
             <Tile label={t.meta.print_time_s} value={formatPrintTime(total.time)} large />
-            <Tile label={t.meta.weight_g} value={formatWeight(total.weight)} large />
+            <Tile label={t.meta.weight_g} value={formatWeight(total.weight, stats.rows.some((r) => r.estimated))} large />
           </dl>
         )}
         <dl className="grid grid-cols-3 gap-3">

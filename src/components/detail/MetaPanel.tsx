@@ -1,7 +1,7 @@
 import { Clock, Weight } from "lucide-react";
 import { useVersionMeta } from "@/hooks/useDetail";
 import { formatBytes } from "@/lib/format";
-import { metaRows } from "@/lib/meta";
+import { isWeightEstimated, metaRows } from "@/lib/meta";
 import { t } from "@/i18n";
 
 /** Die wichtigsten Angaben stehen groß über den übrigen. */
@@ -31,6 +31,9 @@ export function MetaPanel({ versionId, size }: { versionId: string | null; size:
             </div>
           ))}
         </dl>
+      )}
+      {meta && isWeightEstimated(meta) && (
+        <p className="mb-3 text-xs text-muted-foreground">{t.meta.weightHint}</p>
       )}
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         {rows.map((r) => (

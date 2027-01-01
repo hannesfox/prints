@@ -9,6 +9,7 @@ const row = (r: Partial<StatRow>): StatRow => ({
   files: 1,
   weightG: 100,
   printTimeS: 60,
+  estimated: false,
   ...r,
 });
 

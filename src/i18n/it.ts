@@ -204,6 +204,9 @@ export const it: Messages = {
   meta: {
     print_time_s: "Tempo di stampa",
     weight_g: "Peso",
+    weight_est_g: "Peso (stimato)",
+    weightHint:
+      "Lo slicer non ha salvato il peso. Il valore è stimato da forma, pareti e riempimento, senza supporti. Per peso e tempo esatti, esporta il G-code nella cartella del progetto.",
     filament_type: "Materiale",
     printer: "Stampante",
     slicer: "Slicer",

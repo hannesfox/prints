@@ -201,6 +201,9 @@ export const ja: Messages = {
   meta: {
     print_time_s: "プリント時間",
     weight_g: "重量",
+    weight_est_g: "重量（推定）",
+    weightHint:
+      "スライサーは重量を保存していません。形状、壁、インフィルからの推定値で、サポートは含みません。正確な重量と印刷時間が必要な場合は、G-code をプロジェクトフォルダに書き出してください。",
     filament_type: "材料",
     printer: "プリンター",
     slicer: "スライサー",

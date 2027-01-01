@@ -17,8 +17,9 @@ export function formatPrintTime(seconds: number): string {
 }
 
 /** Gewicht in Gramm → „8,4 g“, „142 g“, „1,24 kg“. */
-export function formatWeight(grams: number): string {
+export function formatWeight(grams: number, estimated = false): string {
   if (!Number.isFinite(grams) || grams < 0) return "–";
+  if (estimated) return `≈ ${formatWeight(grams)}`;
   const [value, unit, digits] = grams >= 1000 ? [grams / 1000, "kg", 2] : [grams, "g", grams < 100 ? 1 : 0];
   return `${value.toLocaleString(numberLocale, { maximumFractionDigits: digits })} ${unit}`;
 }

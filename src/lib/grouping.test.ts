@@ -19,6 +19,7 @@ const p = (id: string, createdAt: string): ProjectSummary => ({
   coverSize: 1,
   printTimeS: null,
   weightG: null,
+  weightEstimated: false,
 });
 
 // Mitte des Tages → unabhängig von der Zeitzone der Testmaschine

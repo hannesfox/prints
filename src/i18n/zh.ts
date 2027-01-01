@@ -194,6 +194,9 @@ export const zh: Messages = {
   meta: {
     print_time_s: "打印时间",
     weight_g: "重量",
+    weight_est_g: "重量（估算）",
+    weightHint:
+      "切片软件未保存重量。该值根据形状、壁厚和填充估算，不含支撑。如需准确的重量和打印时间，请将 G-code 导出到项目文件夹。",
     filament_type: "材料",
     printer: "打印机",
     slicer: "切片软件",

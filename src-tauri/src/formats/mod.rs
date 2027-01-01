@@ -7,6 +7,7 @@ pub mod step;
 pub mod stl;
 pub mod threemf;
 pub mod threemf_mesh;
+pub mod weight;
 
 use std::collections::BTreeMap;
 use std::path::Path;

@@ -220,6 +220,8 @@ export interface ProjectSummary {
   /** Summe über die Dateien des Projekts (Angaben des Slicers) */
   printTimeS: number | null;
   weightG: number | null;
+  /** Gewicht ganz oder teilweise geschätzt */
+  weightEstimated: boolean;
 }
 
 export interface Page<T> {
@@ -389,6 +391,8 @@ export interface StatRow {
   files: number;
   weightG: number;
   printTimeS: number;
+  /** Gewicht ganz oder teilweise geschätzt */
+  estimated: boolean;
 }
 
 export interface Statistics {

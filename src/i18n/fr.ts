@@ -210,6 +210,9 @@ export const fr: Messages = {
   meta: {
     print_time_s: "Durée d’impression",
     weight_g: "Poids",
+    weight_est_g: "Poids (estimé)",
+    weightHint:
+      "Le trancheur n'a pas enregistré de poids. Cette valeur est estimée à partir de la forme, des parois et du remplissage, sans supports. Pour le poids et la durée exacts, exportez le G-code dans le dossier du projet.",
     filament_type: "Matériau",
     printer: "Imprimante",
     slicer: "Trancheur",

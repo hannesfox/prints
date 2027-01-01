@@ -14,13 +14,39 @@ const COUNTED: &str = "f.deleted_at IS NULL AND (f.kind <> 'gcode' OR NOT EXISTS
      JOIN meta m2 ON m2.version_id = f2.head_version_id AND m2.key = 'weight_g'
      WHERE f2.project_id = f.project_id AND f2.kind = '3mf' AND f2.deleted_at IS NULL))";
 
-/// SQL: Summe einer Angabe über die Dateien des Projekts `p`, `NULL` ohne Angabe.
-pub(super) fn project_sum(key: &str) -> String {
+/// Das geschätzte Gewicht `e` zählt nicht, wenn G-Code im Projekt das genaue liefert.
+const ESTIMATE_COUNTS: &str = "NOT EXISTS (
+     SELECT 1 FROM files f3
+     JOIN meta m3 ON m3.version_id = f3.head_version_id AND m3.key = 'weight_g'
+     WHERE f3.project_id = f.project_id AND f3.kind = 'gcode' AND f3.deleted_at IS NULL)";
+
+/// SQL: Druckzeit über die Dateien des Projekts `p`, `NULL` ohne Angabe.
+pub(super) fn project_time() -> String {
     format!(
         "(SELECT SUM(CAST(m.value AS REAL)) FROM files f
-           JOIN meta m ON m.version_id = f.head_version_id AND m.key = '{key}'
+           JOIN meta m ON m.version_id = f.head_version_id AND m.key = 'print_time_s'
            WHERE f.project_id = p.id AND {COUNTED})"
     )
+}
+
+/// SQL: Gewicht des Projekts `p`, genau oder geschätzt (`select` rechnet mit `w` und `e`).
+fn project_weight_query(select: &str) -> String {
+    format!(
+        "(SELECT {select} FROM files f
+           LEFT JOIN meta w ON w.version_id = f.head_version_id AND w.key = 'weight_g'
+           LEFT JOIN meta e ON e.version_id = f.head_version_id AND e.key = 'weight_est_g'
+             AND w.value IS NULL AND {ESTIMATE_COUNTS}
+           WHERE f.project_id = p.id AND {COUNTED})"
+    )
+}
+
+pub(super) fn project_weight() -> String {
+    project_weight_query("SUM(CAST(COALESCE(w.value, e.value) AS REAL))")
+}
+
+/// SQL: 1, wenn mindestens ein Teil des Gewichts geschätzt ist.
+pub(super) fn project_weight_estimated() -> String {
+    project_weight_query("COUNT(e.value) > 0")
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -34,6 +60,8 @@ pub struct StatRow {
     pub files: u32,
     pub weight_g: f64,
     pub print_time_s: f64,
+    /// Gewicht ganz oder teilweise geschätzt
+    pub estimated: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -62,15 +90,18 @@ impl LibraryService {
         let mut stmt = conn.prepare(&format!(
             "SELECT strftime('%Y-%m', p.created_at, 'localtime') AS month,
                     COALESCE(fil.value, '') AS filament, COALESCE(prn.value, '') AS printer,
-                    COUNT(*), TOTAL(CAST(w.value AS REAL)), TOTAL(CAST(t.value AS REAL))
+                    COUNT(*), TOTAL(CAST(COALESCE(w.value, e.value) AS REAL)),
+                    TOTAL(CAST(t.value AS REAL)), COUNT(e.value) > 0
              FROM files f
              JOIN projects p ON p.id = f.project_id
              LEFT JOIN meta w ON w.version_id = f.head_version_id AND w.key = 'weight_g'
+             LEFT JOIN meta e ON e.version_id = f.head_version_id AND e.key = 'weight_est_g'
+               AND w.value IS NULL AND {ESTIMATE_COUNTS}
              LEFT JOIN meta t ON t.version_id = f.head_version_id AND t.key = 'print_time_s'
              LEFT JOIN meta fil ON fil.version_id = f.head_version_id AND fil.key = 'filament_type'
              LEFT JOIN meta prn ON prn.version_id = f.head_version_id AND prn.key = 'printer'
              WHERE p.deleted_at IS NULL AND {COUNTED}
-               AND (w.value IS NOT NULL OR t.value IS NOT NULL)
+               AND COALESCE(w.value, e.value, t.value) IS NOT NULL
              GROUP BY month, filament, printer ORDER BY month"
         ))?;
         let rows = stmt.query_map([], |r| {
@@ -81,6 +112,7 @@ impl LibraryService {
                 files: r.get(3)?,
                 weight_g: r.get(4)?,
                 print_time_s: r.get(5)?,
+                estimated: r.get(6)?,
             })
         })?;
         Ok(Statistics {
@@ -100,6 +132,48 @@ mod tests {
     use crate::library::manage::DeleteMode;
     use crate::library::projects::{ProjectQuery, ProjectSort};
     use std::fs;
+
+    #[test]
+    fn estimated_weight_counts_until_gcode_has_the_exact_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = LibraryService::open(dir.path()).unwrap();
+        fs::create_dir(dir.path().join("Teil")).unwrap();
+        bambu_fixture(&dir.path().join("Teil/a.3mf"));
+        run_import(&lib, Default::default(), &mut |_| {}).unwrap();
+        while !lib.analyze_pending(16).unwrap().is_empty() {}
+        // 3MF ohne Angabe des Slicers, nur geschätzt
+        let conn = lib.db().conn().unwrap();
+        conn.execute("DELETE FROM meta WHERE key = 'print_time_s'", [])
+            .unwrap();
+        conn.execute(
+            "UPDATE meta SET key = 'weight_est_g', value = '12' WHERE key = 'weight_g'",
+            [],
+        )
+        .unwrap();
+        drop(conn);
+        let project = || lib.list_projects(&Default::default()).unwrap().items[0].clone();
+        assert_eq!(
+            (project().weight_g, project().weight_estimated),
+            (Some(12.0), true)
+        );
+        let s = lib.statistics().unwrap();
+        assert_eq!((s.rows[0].weight_g, s.rows[0].estimated), (12.0, true));
+
+        fs::write(
+            dir.path().join("Teil/a.gcode"),
+            "; filament used [g] = 10\n; estimated printing time (normal mode) = 1h 0m 0s\n",
+        )
+        .unwrap();
+        run_import(&lib, Default::default(), &mut |_| {}).unwrap();
+        while !lib.analyze_pending(16).unwrap().is_empty() {}
+        assert_eq!(
+            (project().weight_g, project().weight_estimated),
+            (Some(10.0), false)
+        );
+        assert_eq!(project().print_time_s, Some(3600.0));
+        let s = lib.statistics().unwrap();
+        assert_eq!(s.rows.iter().map(|r| r.weight_g).sum::<f64>(), 10.0);
+    }
 
     #[test]
     fn counts_each_file_once_and_skips_gcode_next_to_3mf() {

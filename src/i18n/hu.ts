@@ -201,6 +201,9 @@ export const hu: Messages = {
   meta: {
     print_time_s: "Nyomtatási idő",
     weight_g: "Súly",
+    weight_est_g: "Súly (becsült)",
+    weightHint:
+      "A szeletelő nem mentett súlyt. Az érték a forma, a falak és a kitöltés alapján becsült, támaszok nélkül. A pontos súlyhoz és nyomtatási időhöz exportáld a G-code-ot a projektmappába.",
     filament_type: "Anyag",
     printer: "Nyomtató",
     slicer: "Szeletelő",

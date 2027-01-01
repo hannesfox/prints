@@ -211,6 +211,9 @@ export const cs: Messages = {
   meta: {
     print_time_s: "Doba tisku",
     weight_g: "Hmotnost",
+    weight_est_g: "Hmotnost (odhad)",
+    weightHint:
+      "Slicer neuložil hmotnost. Hodnota je odhadnuta z tvaru, stěn a výplně, bez podpěr. Pro přesnou hmotnost a dobu tisku exportujte G-code do složky projektu.",
     filament_type: "Materiál",
     printer: "Tiskárna",
     slicer: "Slicer",

@@ -204,6 +204,9 @@ export const es: Messages = {
   meta: {
     print_time_s: "Tiempo de impresión",
     weight_g: "Peso",
+    weight_est_g: "Peso (estimado)",
+    weightHint:
+      "El laminador no guardó el peso. El valor se estima a partir de la forma, las paredes y el relleno, sin soportes. Para el peso y el tiempo exactos, exporta el G-code a la carpeta del proyecto.",
     filament_type: "Material",
     printer: "Impresora",
     slicer: "Laminador",

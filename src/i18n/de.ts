@@ -209,6 +209,9 @@ export const de = {
   meta: {
     print_time_s: "Druckzeit",
     weight_g: "Gewicht",
+    weight_est_g: "Gewicht (geschätzt)",
+    weightHint:
+      "Der Slicer hat kein Gewicht gespeichert. Der Wert ist aus Form, Wänden und Füllung geschätzt, ohne Stützen. Genaues Gewicht und Druckzeit: im Slicer den G-Code in den Projektordner exportieren.",
     filament_type: "Material",
     printer: "Drucker",
     slicer: "Slicer",

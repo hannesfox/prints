@@ -212,6 +212,9 @@ export const bs: Messages = {
   meta: {
     print_time_s: "Vrijeme štampe",
     weight_g: "Težina",
+    weight_est_g: "Težina (procjena)",
+    weightHint:
+      "Slicer nije sačuvao težinu. Vrijednost je procijenjena iz oblika, zidova i ispune, bez potpora. Za tačnu težinu i vrijeme izvezite G-code u folder projekta.",
     filament_type: "Materijal",
     printer: "Printer",
     slicer: "Slicer",

@@ -74,7 +74,7 @@ function useHoverLive(project: ProjectSummary) {
 function PrintFacts({ project }: { project: ProjectSummary }) {
   const facts = [
     project.printTimeS ? formatPrintTime(project.printTimeS) : null,
-    project.weightG ? formatWeight(project.weightG) : null,
+    project.weightG ? formatWeight(project.weightG, project.weightEstimated) : null,
   ].filter(Boolean);
   if (facts.length === 0) return null;
   const text = facts.join(" · ");

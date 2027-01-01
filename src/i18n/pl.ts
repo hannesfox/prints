@@ -208,6 +208,9 @@ export const pl: Messages = {
   meta: {
     print_time_s: "Czas druku",
     weight_g: "Waga",
+    weight_est_g: "Waga (szacowana)",
+    weightHint:
+      "Slicer nie zapisał wagi. Wartość oszacowano na podstawie kształtu, ścian i wypełnienia, bez podpór. Aby poznać dokładną wagę i czas druku, wyeksportuj G-code do folderu projektu.",
     filament_type: "Materiał",
     printer: "Drukarka",
     slicer: "Slicer",

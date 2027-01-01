@@ -994,5 +994,7 @@ fn threemf_bench() {
             t.elapsed().as_millis(),
             meshes.iter().map(|m| m.plate).collect::<Vec<_>>()
         );
+        let meta = super::threemf::analyze(Path::new(p)).unwrap().meta;
+        println!("  {meta:?}");
     }
 }
