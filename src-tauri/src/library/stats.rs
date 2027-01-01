@@ -8,6 +8,21 @@ use serde::Serialize;
 
 use super::{LibraryError, LibraryService};
 
+/// Zählt die Datei `f` mit? G-Code neben einer 3MF mit Gewicht ist derselbe Druck.
+const COUNTED: &str = "f.deleted_at IS NULL AND (f.kind <> 'gcode' OR NOT EXISTS (
+     SELECT 1 FROM files f2
+     JOIN meta m2 ON m2.version_id = f2.head_version_id AND m2.key = 'weight_g'
+     WHERE f2.project_id = f.project_id AND f2.kind = '3mf' AND f2.deleted_at IS NULL))";
+
+/// SQL: Summe einer Angabe über die Dateien des Projekts `p`, `NULL` ohne Angabe.
+pub(super) fn project_sum(key: &str) -> String {
+    format!(
+        "(SELECT SUM(CAST(m.value AS REAL)) FROM files f
+           JOIN meta m ON m.version_id = f.head_version_id AND m.key = '{key}'
+           WHERE f.project_id = p.id AND {COUNTED})"
+    )
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StatRow {
@@ -44,7 +59,7 @@ impl LibraryService {
             [],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )?;
-        let mut stmt = conn.prepare(
+        let mut stmt = conn.prepare(&format!(
             "SELECT strftime('%Y-%m', p.created_at, 'localtime') AS month,
                     COALESCE(fil.value, '') AS filament, COALESCE(prn.value, '') AS printer,
                     COUNT(*), TOTAL(CAST(w.value AS REAL)), TOTAL(CAST(t.value AS REAL))
@@ -54,14 +69,10 @@ impl LibraryService {
              LEFT JOIN meta t ON t.version_id = f.head_version_id AND t.key = 'print_time_s'
              LEFT JOIN meta fil ON fil.version_id = f.head_version_id AND fil.key = 'filament_type'
              LEFT JOIN meta prn ON prn.version_id = f.head_version_id AND prn.key = 'printer'
-             WHERE f.deleted_at IS NULL AND p.deleted_at IS NULL
+             WHERE p.deleted_at IS NULL AND {COUNTED}
                AND (w.value IS NOT NULL OR t.value IS NOT NULL)
-               AND (f.kind <> 'gcode' OR NOT EXISTS (
-                 SELECT 1 FROM files f2
-                 JOIN meta m2 ON m2.version_id = f2.head_version_id AND m2.key = 'weight_g'
-                 WHERE f2.project_id = f.project_id AND f2.kind = '3mf' AND f2.deleted_at IS NULL))
-             GROUP BY month, filament, printer ORDER BY month",
-        )?;
+             GROUP BY month, filament, printer ORDER BY month"
+        ))?;
         let rows = stmt.query_map([], |r| {
             Ok(StatRow {
                 month: r.get::<_, Option<String>>(0)?.unwrap_or_default(),
@@ -87,6 +98,7 @@ mod tests {
     use crate::formats::threemf::tests::bambu_fixture;
     use crate::library::importer::run_import;
     use crate::library::manage::DeleteMode;
+    use crate::library::projects::{ProjectQuery, ProjectSort};
     use std::fs;
 
     #[test]
@@ -111,7 +123,22 @@ mod tests {
         assert_eq!((petg.weight_g, petg.print_time_s), (10.0, 3600.0));
         assert_eq!(petg.printer, "MK4");
 
-        for p in lib.list_projects(&Default::default()).unwrap().items {
+        // Raster: Summe je Projekt, sortiert nach Gewicht, ohne Angabe ans Ende.
+        let by_weight = ProjectQuery {
+            sort: ProjectSort::WeightDesc,
+            ..Default::default()
+        };
+        let items = lib.list_projects(&by_weight).unwrap().items;
+        let find = |n: &str| items.iter().find(|p| p.name == n).unwrap();
+        assert_eq!(find("Solo").weight_g, Some(10.0));
+        assert_eq!(find("Solo").print_time_s, Some(3600.0));
+        let threemf = s.rows.iter().find(|r| r.filament != "PETG").unwrap();
+        assert_eq!(find("Beides").weight_g, Some(threemf.weight_g));
+        assert_eq!(find("Ohne").weight_g, None);
+        assert_eq!(items[2].name, "Ohne");
+        assert!(items[0].weight_g >= items[1].weight_g);
+
+        for p in items {
             lib.delete_project(&p.id, DeleteMode::MoveToTrash).unwrap();
         }
         assert_eq!(lib.statistics().unwrap(), Statistics::default());

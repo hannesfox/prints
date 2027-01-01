@@ -144,6 +144,7 @@ export const fr: Messages = {
       updatedDesc: "Modification",
       nameAsc: "Nom",
       printTimeDesc: "Durée d’impression",
+      weightDesc: "Poids",
       versionsDesc: "Nombre de versions",
     },
     reset: "Réinitialiser les filtres",
@@ -208,7 +209,7 @@ export const fr: Messages = {
   },
   meta: {
     print_time_s: "Durée d’impression",
-    weight_g: "Filament",
+    weight_g: "Poids",
     filament_type: "Matériau",
     printer: "Imprimante",
     slicer: "Trancheur",
@@ -456,14 +457,6 @@ export const fr: Messages = {
     perMonth: "Par mois",
     unknown: "Non précisé",
     hint: "Calculé à partir des indications du trancheur dans les fichiers actuels ; chaque fichier compte une fois. Le nombre d'impressions n'est pas enregistré. Le mois est celui de la création du projet.",
-    noPrice: "Indiquez un prix de filament dans les réglages pour voir les coûts.",
-  },
-  costs: {
-    title: "Coût du matériau",
-    currency: "Devise",
-    pricePerKg: "Prix au kg",
-    perMaterial: "Prix différent par matériau",
-    hint: "0 = ne pas afficher les coûts. Le prix général s'applique aux fichiers à plusieurs matériaux.",
   },
   gcode: {
     noPaths: "Il n'y a pas de vue 3D pour ce fichier G-code.",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, formatPrintTime, formatVersionDate } from "./format";
+import { formatBytes, formatPrintTime, formatVersionDate, formatWeight } from "./format";
 
 describe("formatPrintTime", () => {
   it("formatiert Stunden und Minuten", () => {
@@ -37,5 +37,14 @@ describe("formatVersionDate", () => {
   });
   it("ungültig", () => {
     expect(formatVersionDate("kaputt", now)).toBe("–");
+  });
+});
+
+describe("formatWeight", () => {
+  it("wählt Einheit und Genauigkeit", () => {
+    expect(formatWeight(8.42)).toBe("8,4 g");
+    expect(formatWeight(142.6)).toBe("143 g");
+    expect(formatWeight(1240)).toBe("1,24 kg");
+    expect(formatWeight(-1)).toBe("–");
   });
 });

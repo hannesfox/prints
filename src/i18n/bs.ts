@@ -146,6 +146,7 @@ export const bs: Messages = {
       updatedDesc: "Izmijenjeno",
       nameAsc: "Naziv",
       printTimeDesc: "Vrijeme štampe",
+      weightDesc: "Težina",
       versionsDesc: "Broj verzija",
     },
     reset: "Poništi filtere",
@@ -210,7 +211,7 @@ export const bs: Messages = {
   },
   meta: {
     print_time_s: "Vrijeme štampe",
-    weight_g: "Filament",
+    weight_g: "Težina",
     filament_type: "Materijal",
     printer: "Printer",
     slicer: "Slicer",
@@ -468,14 +469,6 @@ export const bs: Messages = {
     perMonth: "Po mjesecu",
     unknown: "Nije navedeno",
     hint: "Izračunato iz podataka slicera u trenutnim datotekama; svaka datoteka se broji jednom. Broj printanja se ne bilježi. Mjesec je vrijeme kreiranja projekta.",
-    noPrice: "Unesite cijenu filamenta u postavkama da biste vidjeli troškove.",
-  },
-  costs: {
-    title: "Trošak materijala",
-    currency: "Valuta",
-    pricePerKg: "Cijena po kg",
-    perMaterial: "Druga cijena po materijalu",
-    hint: "0 = ne prikazuj troškove. Za datoteke s više materijala važi opća cijena.",
   },
   gcode: {
     noPaths: "Za ovu G-code datoteku nema 3D prikaza.",

@@ -146,6 +146,7 @@ export const cs: Messages = {
       updatedDesc: "Změněno",
       nameAsc: "Název",
       printTimeDesc: "Doba tisku",
+      weightDesc: "Hmotnost",
       versionsDesc: "Počet verzí",
     },
     reset: "Zrušit filtry",
@@ -209,7 +210,7 @@ export const cs: Messages = {
   },
   meta: {
     print_time_s: "Doba tisku",
-    weight_g: "Filament",
+    weight_g: "Hmotnost",
     filament_type: "Materiál",
     printer: "Tiskárna",
     slicer: "Slicer",
@@ -466,14 +467,6 @@ export const cs: Messages = {
     perMonth: "Podle měsíce",
     unknown: "Neuvedeno",
     hint: "Vypočteno z údajů sliceru v aktuálních souborech; každý soubor se počítá jednou. Počet výtisků se nezaznamenává. Měsíc odpovídá vytvoření projektu.",
-    noPrice: "Pro zobrazení nákladů nastavte v nastavení cenu filamentu.",
-  },
-  costs: {
-    title: "Cena materiálu",
-    currency: "Měna",
-    pricePerKg: "Cena za kg",
-    perMaterial: "Odlišná cena pro materiál",
-    hint: "0 = nezobrazovat náklady. U souborů s více materiály platí obecná cena.",
   },
   gcode: {
     noPaths: "Pro tento soubor G-code není k dispozici 3D zobrazení.",

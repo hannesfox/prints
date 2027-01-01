@@ -11,7 +11,7 @@ describe("metaRows", () => {
     });
     expect(rows.map((r) => [r.label, r.value])).toEqual([
       ["Druckzeit", "1 h 42 min"],
-      ["Filament", "14 g"],
+      ["Gewicht", "14,5 g"],
       ["Drucker", "Bambu Lab X1 Carbon"],
     ]);
   });

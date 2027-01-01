@@ -16,6 +16,13 @@ export function formatPrintTime(seconds: number): string {
   return parts.join(" ");
 }
 
+/** Gewicht in Gramm → „8,4 g“, „142 g“, „1,24 kg“. */
+export function formatWeight(grams: number): string {
+  if (!Number.isFinite(grams) || grams < 0) return "–";
+  const [value, unit, digits] = grams >= 1000 ? [grams / 1000, "kg", 2] : [grams, "g", grams < 100 ? 1 : 0];
+  return `${value.toLocaleString(numberLocale, { maximumFractionDigits: digits })} ${unit}`;
+}
+
 const byteUnits = ["B", "KB", "MB", "GB", "TB"] as const;
 
 /** Bytes → „1,4 MB“ (Zahlenformat der Oberflächensprache, Basis 1024). */

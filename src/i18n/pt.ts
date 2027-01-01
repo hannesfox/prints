@@ -139,6 +139,7 @@ export const pt: Messages = {
       updatedDesc: "Modificação",
       nameAsc: "Nome",
       printTimeDesc: "Tempo de impressão",
+      weightDesc: "Peso",
       versionsDesc: "Número de versões",
     },
     reset: "Redefinir filtros",
@@ -203,7 +204,7 @@ export const pt: Messages = {
   },
   meta: {
     print_time_s: "Tempo de impressão",
-    weight_g: "Filamento",
+    weight_g: "Peso",
     filament_type: "Material",
     printer: "Impressora",
     slicer: "Fatiador",
@@ -451,14 +452,6 @@ export const pt: Messages = {
     perMonth: "Por mês",
     unknown: "Não informado",
     hint: "Calculado com os dados do fatiador nos arquivos atuais; cada arquivo conta uma vez. Quantas vezes você imprimiu algo não é registrado. O mês é o da criação do projeto.",
-    noPrice: "Defina um preço de filamento nas configurações para ver os custos.",
-  },
-  costs: {
-    title: "Custo do material",
-    currency: "Moeda",
-    pricePerKg: "Preço por kg",
-    perMaterial: "Preço diferente por material",
-    hint: "0 = não mostrar custos. Arquivos com vários materiais usam o preço geral.",
   },
   gcode: {
     noPaths: "Não há visualização 3D para este arquivo G-code.",

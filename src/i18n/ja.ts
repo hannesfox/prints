@@ -135,6 +135,7 @@ export const ja: Messages = {
       updatedDesc: "変更日",
       nameAsc: "名前",
       printTimeDesc: "プリント時間",
+      weightDesc: "重量",
       versionsDesc: "バージョン数",
     },
     reset: "フィルタをリセット",
@@ -199,7 +200,7 @@ export const ja: Messages = {
   },
   meta: {
     print_time_s: "プリント時間",
-    weight_g: "フィラメント",
+    weight_g: "重量",
     filament_type: "材料",
     printer: "プリンター",
     slicer: "スライサー",
@@ -443,14 +444,6 @@ export const ja: Messages = {
     perMonth: "月別",
     unknown: "指定なし",
     hint: "現在のファイルに含まれるスライサーの情報から計算しています。各ファイルは 1 回だけ数えます。実際の印刷回数は記録されません。月はプロジェクトの作成月です。",
-    noPrice: "コストを表示するには、設定でフィラメントの価格を入力してください。",
-  },
-  costs: {
-    title: "材料費",
-    currency: "通貨",
-    pricePerKg: "1 kg あたりの価格",
-    perMaterial: "材料ごとの個別価格",
-    hint: "0 = コストを表示しません。複数の材料を含むファイルには共通の価格を使います。",
   },
   gcode: {
     noPaths: "この G-code ファイルの 3D 表示はありません。",

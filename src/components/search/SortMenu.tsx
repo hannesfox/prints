@@ -11,7 +11,7 @@ import {
 import { type SortChoice, useSearchStore } from "@/store/search";
 import { t } from "@/i18n";
 
-const SORTS: SortChoice[] = ["auto", "createdDesc", "updatedDesc", "nameAsc", "printTimeDesc", "versionsDesc"];
+const SORTS: SortChoice[] = ["auto", "createdDesc", "updatedDesc", "nameAsc", "printTimeDesc", "weightDesc", "versionsDesc"];
 
 export function SortMenu() {
   const { sort, setSort } = useSearchStore();

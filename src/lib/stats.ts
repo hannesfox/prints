@@ -1,25 +1,22 @@
 // Auswertung der Statistikzeilen fürs Diagramm.
-import type { Settings, StatRow } from "@/api/types";
-import { materialCost } from "./cost";
+import type { StatRow } from "@/api/types";
 
-export type Measure = "weight" | "time" | "cost";
+export type Measure = "time" | "weight";
 
 export interface Bucket {
   key: string;
   weight: number;
   time: number;
-  cost: number;
 }
 
 /** Nach Schlüssel zusammenfassen, in Reihenfolge des ersten Auftretens. */
-export function sumBy(rows: StatRow[], key: (r: StatRow) => string, prices?: Settings): Bucket[] {
+export function sumBy(rows: StatRow[], key: (r: StatRow) => string): Bucket[] {
   const map = new Map<string, Bucket>();
   for (const r of rows) {
     const k = key(r);
-    const b = map.get(k) ?? { key: k, weight: 0, time: 0, cost: 0 };
+    const b = map.get(k) ?? { key: k, weight: 0, time: 0 };
     b.weight += r.weightG;
     b.time += r.printTimeS;
-    b.cost += materialCost(r.weightG, r.filament, prices) ?? 0;
     map.set(k, b);
   }
   return [...map.values()];
@@ -35,7 +32,7 @@ export function fillMonths(buckets: Bucket[]): Bucket[] {
   const last = keys[keys.length - 1];
   for (;;) {
     const key = `${y}-${String(m).padStart(2, "0")}`;
-    out.push(byKey.get(key) ?? { key, weight: 0, time: 0, cost: 0 });
+    out.push(byKey.get(key) ?? { key, weight: 0, time: 0 });
     if (key >= last) return out;
     if (++m > 12) [y, m] = [y + 1, 1];
   }

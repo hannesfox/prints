@@ -138,6 +138,7 @@ export const it: Messages = {
       updatedDesc: "Modifica",
       nameAsc: "Nome",
       printTimeDesc: "Tempo di stampa",
+      weightDesc: "Peso",
       versionsDesc: "Numero di versioni",
     },
     reset: "Reimposta filtri",
@@ -202,7 +203,7 @@ export const it: Messages = {
   },
   meta: {
     print_time_s: "Tempo di stampa",
-    weight_g: "Filamento",
+    weight_g: "Peso",
     filament_type: "Materiale",
     printer: "Stampante",
     slicer: "Slicer",
@@ -450,14 +451,6 @@ export const it: Messages = {
     perMonth: "Per mese",
     unknown: "Non specificato",
     hint: "Calcolato dai dati dello slicer nei file attuali; ogni file conta una volta. Quante volte hai stampato qualcosa non viene registrato. Il mese è quello di creazione del progetto.",
-    noPrice: "Imposta un prezzo del filamento nelle impostazioni per vedere i costi.",
-  },
-  costs: {
-    title: "Costo del materiale",
-    currency: "Valuta",
-    pricePerKg: "Prezzo al kg",
-    perMaterial: "Prezzo diverso per materiale",
-    hint: "0 = non mostrare i costi. Per i file con più materiali vale il prezzo generale.",
   },
   gcode: {
     noPaths: "Per questo file G-code non è disponibile una vista 3D.",

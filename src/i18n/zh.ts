@@ -129,6 +129,7 @@ export const zh: Messages = {
       updatedDesc: "修改时间",
       nameAsc: "名称",
       printTimeDesc: "打印时间",
+      weightDesc: "重量",
       versionsDesc: "版本数",
     },
     reset: "重置筛选",
@@ -192,7 +193,7 @@ export const zh: Messages = {
   },
   meta: {
     print_time_s: "打印时间",
-    weight_g: "耗材",
+    weight_g: "重量",
     filament_type: "材料",
     printer: "打印机",
     slicer: "切片软件",
@@ -433,14 +434,6 @@ export const zh: Messages = {
     perMonth: "按月",
     unknown: "未注明",
     hint: "根据当前文件中的切片软件信息计算，每个文件只计一次。不记录实际打印次数。月份为项目的创建时间。",
-    noPrice: "在设置中填写耗材价格即可查看成本。",
-  },
-  costs: {
-    title: "材料成本",
-    currency: "货币",
-    pricePerKg: "每公斤价格",
-    perMaterial: "各材料的单独价格",
-    hint: "0 = 不显示成本。包含多种材料的文件按通用价格计算。",
   },
   gcode: {
     noPaths: "此 G-code 文件没有 3D 视图。",

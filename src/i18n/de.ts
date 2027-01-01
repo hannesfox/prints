@@ -143,6 +143,7 @@ export const de = {
       updatedDesc: "Geändert",
       nameAsc: "Name",
       printTimeDesc: "Druckzeit",
+      weightDesc: "Gewicht",
       versionsDesc: "Anzahl Versionen",
     },
     reset: "Filter zurücksetzen",
@@ -207,7 +208,7 @@ export const de = {
   },
   meta: {
     print_time_s: "Druckzeit",
-    weight_g: "Filament",
+    weight_g: "Gewicht",
     filament_type: "Material",
     printer: "Drucker",
     slicer: "Slicer",
@@ -455,14 +456,6 @@ export const de = {
     perMonth: "Nach Monat",
     unknown: "Ohne Angabe",
     hint: "Berechnet aus den Angaben des Slicers in den aktuellen Dateien, jede Datei zählt einmal. Wie oft du etwas gedruckt hast, ist nicht erfasst. Der Monat richtet sich nach dem Anlegen des Projekts.",
-    noPrice: "Lege in den Einstellungen einen Filamentpreis fest, um Kosten zu sehen.",
-  },
-  costs: {
-    title: "Materialkosten",
-    currency: "Währung",
-    pricePerKg: "Preis pro kg",
-    perMaterial: "Abweichender Preis je Material",
-    hint: "0 = keine Kosten anzeigen. Bei mehreren Materialien in einer Datei gilt der allgemeine Preis.",
   },
   gcode: {
     noPaths: "Für diese G-Code-Datei gibt es keine 3D-Ansicht.",

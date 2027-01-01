@@ -12,7 +12,7 @@ Alle nennenswerten Änderungen an Prints. Format angelehnt an [Keep a Changelog]
 - **Titelbild** je Projekt wählen: eine bestimmte Datei, ein eigenes Foto, die aktuelle 3D-Ansicht oder automatisch.
 - **G-Code** (`.gcode`, `.gco`, `.bgcode`) mit Druckzeit, Gewicht, Filament, Drucker, Vorschaubild und 3D-Ansicht der Druckbahnen (Binär-G-Code ohne 3D-Ansicht).
 - **OBJ** mit Vorschaubild, 3D-Ansicht und Maßen.
-- **Materialkosten und Statistik:** Filamentpreise in den Einstellungen, Kosten in der Detailansicht, Auswertung nach Monat, Material und Drucker.
+- **Druckzeit und Gewicht** stehen groß in der Detailansicht und unter jedem Projekt im Raster; nach beidem lässt sich sortieren. Dazu eine **Statistik** nach Monat, Material und Drucker.
 
 ### Geändert
 - Die Datenbank bekommt beim ersten Öffnen Schema 7. Danach lässt sich die Bibliothek mit älteren Versionen von Prints nicht mehr öffnen.

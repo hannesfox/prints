@@ -1,5 +1,6 @@
 //! Projektlisten für das Bibliotheksraster: Sortierung, Filter, Paging.
 
+use super::stats::project_sum;
 use rusqlite::types::Value;
 use serde::{Deserialize, Serialize};
 
@@ -17,6 +18,8 @@ pub enum ProjectSort {
     NameAsc,
     /// Längste Druckzeit zuerst (ohne Angabe ans Ende)
     PrintTimeDesc,
+    /// Schwerster Druck zuerst (ohne Angabe ans Ende)
+    WeightDesc,
     /// Meiste Versionen zuerst
     VersionsDesc,
 }
@@ -54,7 +57,7 @@ pub struct ProjectQuery {
     pub limit: Option<u32>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectSummary {
     pub id: String,
@@ -75,6 +78,9 @@ pub struct ProjectSummary {
     pub cover_size: Option<u64>,
     /// Vorschaubild kann noch kommen (Analyse steht aus) → Platzhalter-Shimmer.
     pub thumbnail_pending: bool,
+    /// Summe über die Dateien des Projekts, soweit der Slicer sie angibt.
+    pub print_time_s: Option<f64>,
+    pub weight_g: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -95,14 +101,15 @@ impl LibraryService {
             .unwrap_or(0);
 
         let (where_sql, mut args) = crate::search::filter_sql(q);
+        let (time, weight) = (project_sum("print_time_s"), project_sum("weight_g"));
+        let by_time = format!("{time} DESC NULLS LAST, p.created_at DESC, p.id");
+        let by_weight = format!("{weight} DESC NULLS LAST, p.created_at DESC, p.id");
         let order = match q.sort {
             ProjectSort::CreatedDesc => "p.created_at DESC, p.id",
             ProjectSort::UpdatedDesc => "p.updated_at DESC, p.id",
             ProjectSort::NameAsc => "p.name COLLATE NOCASE ASC, p.id",
-            ProjectSort::PrintTimeDesc => {
-                "(SELECT MAX(CAST(m.value AS REAL)) FROM files f JOIN meta m ON m.version_id = f.head_version_id
-                  WHERE f.project_id = p.id AND f.deleted_at IS NULL AND m.key = 'print_time_s') DESC NULLS LAST, p.id"
-            }
+            ProjectSort::PrintTimeDesc => &by_time,
+            ProjectSort::WeightDesc => &by_weight,
             ProjectSort::VersionsDesc => {
                 "(SELECT MAX(v.number) FROM files f JOIN versions v ON v.id = f.head_version_id
                   WHERE f.project_id = p.id AND f.deleted_at IS NULL) DESC NULLS LAST, p.created_at DESC, p.id"
@@ -121,7 +128,8 @@ impl LibraryService {
                q.kinds, q.file_count, q.version_count, q.cover, t.path,
                COALESCE((SELECT v.analyzed = 0 OR (t.path IS NULL AND v.thumbnail_failed = 0) FROM versions v WHERE v.id = q.cover), 0),
                (SELECT f.kind FROM versions v JOIN files f ON f.id = v.file_id WHERE v.id = q.cover),
-               (SELECT v.size FROM versions v WHERE v.id = q.cover), q.cover_image FROM (
+               (SELECT v.size FROM versions v WHERE v.id = q.cover), q.cover_image,
+               q.print_time, q.weight FROM (
                SELECT p.id, p.name, p.folder_name, p.created_at, p.updated_at, p.favorite,
                  (SELECT group_concat(DISTINCT f.kind) FROM files f
                     WHERE f.project_id = p.id AND f.deleted_at IS NULL) AS kinds,
@@ -135,7 +143,7 @@ impl LibraryService {
                       EXISTS (SELECT 1 FROM thumbnails t WHERE t.version_id = f.head_version_id) DESC,
                       (f.kind = '3mf') DESC, f.file_name COLLATE NOCASE
                     LIMIT 1) AS cover,
-                 p.cover_image
+                 p.cover_image, {time} AS print_time, {weight} AS weight
                FROM projects p {where_sql}
                ORDER BY {order} LIMIT ? OFFSET ?
              ) q LEFT JOIN thumbnails t ON t.version_id = q.cover"
@@ -172,6 +180,8 @@ impl LibraryService {
                     .map(|p| p.to_string_lossy().into_owned()),
                 cover_kind: r.get(12)?,
                 cover_size: r.get::<_, Option<i64>>(13)?.map(|v| v as u64),
+                print_time_s: r.get(15)?,
+                weight_g: r.get(16)?,
             })
         })?;
         let items = rows.collect::<Result<Vec<_>, _>>()?;
@@ -375,7 +385,8 @@ mod perf {
                     )
                     .unwrap();
                     tx.execute(
-                        "INSERT INTO meta (version_id, key, value) VALUES (?1, 'printer', ?2), (?1, 'filament_type', 'PLA')",
+                        "INSERT INTO meta (version_id, key, value) VALUES (?1, 'printer', ?2), (?1, 'filament_type', 'PLA'),
+                           (?1, 'print_time_s', '6000'), (?1, 'weight_g', '31.5')",
                         rusqlite::params![vid, if i % 3 == 0 { "MK4" } else { "X1C" }],
                     )
                     .unwrap();
@@ -448,6 +459,13 @@ mod perf {
                 ProjectQuery {
                     kinds: vec!["stl".into()],
                     printers: vec!["MK4".into()],
+                    ..Default::default()
+                },
+            ),
+            (
+                "alle, nach Gewicht",
+                ProjectQuery {
+                    sort: ProjectSort::WeightDesc,
                     ..Default::default()
                 },
             ),

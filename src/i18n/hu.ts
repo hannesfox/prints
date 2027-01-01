@@ -135,6 +135,7 @@ export const hu: Messages = {
       updatedDesc: "Módosítva",
       nameAsc: "Név",
       printTimeDesc: "Nyomtatási idő",
+      weightDesc: "Súly",
       versionsDesc: "Verziók száma",
     },
     reset: "Szűrők törlése",
@@ -199,7 +200,7 @@ export const hu: Messages = {
   },
   meta: {
     print_time_s: "Nyomtatási idő",
-    weight_g: "Filament",
+    weight_g: "Súly",
     filament_type: "Anyag",
     printer: "Nyomtató",
     slicer: "Szeletelő",
@@ -444,14 +445,6 @@ export const hu: Messages = {
     perMonth: "Havonta",
     unknown: "Nincs megadva",
     hint: "A szeletelő adataiból számítva az aktuális fájlok alapján; minden fájl egyszer számít. Azt, hogy hányszor nyomtattál ki valamit, a Prints nem rögzíti. A hónap a projekt létrehozásának ideje.",
-    noPrice: "A költségek megjelenítéséhez adj meg filamentárat a beállításokban.",
-  },
-  costs: {
-    title: "Anyagköltség",
-    currency: "Pénznem",
-    pricePerKg: "Ár kilogrammonként",
-    perMaterial: "Eltérő ár anyagonként",
-    hint: "0 = nem jelennek meg költségek. Több anyagot tartalmazó fájloknál az általános ár érvényes.",
   },
   gcode: {
     noPaths: "Ehhez a G-code fájlhoz nincs 3D-nézet.",

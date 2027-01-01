@@ -12,7 +12,7 @@ export function GroupToggle() {
   const { groupBy, setGroupBy, filter } = useUiStore();
   const sort = useSearchStore((s) => s.sort);
   // Bei Sortierung nach Name, Druckzeit … gibt es keine Monatsgruppen.
-  if (sort === "nameAsc" || sort === "printTimeDesc" || sort === "versionsDesc") return null;
+  if (sort !== "auto" && sort !== "createdDesc" && sort !== "updatedDesc") return null;
   // „Zuletzt geändert“ gruppiert immer nach Änderungsdatum.
   const active = filter === "recent" ? "updated" : groupBy;
   return (

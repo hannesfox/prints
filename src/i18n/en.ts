@@ -135,6 +135,7 @@ export const en: Messages = {
       updatedDesc: "Modified",
       nameAsc: "Name",
       printTimeDesc: "Print time",
+      weightDesc: "Weight",
       versionsDesc: "Number of versions",
     },
     reset: "Reset filters",
@@ -199,7 +200,7 @@ export const en: Messages = {
   },
   meta: {
     print_time_s: "Print time",
-    weight_g: "Filament",
+    weight_g: "Weight",
     filament_type: "Material",
     printer: "Printer",
     slicer: "Slicer",
@@ -443,14 +444,6 @@ export const en: Messages = {
     perMonth: "By month",
     unknown: "Not specified",
     hint: "Calculated from the slicer's information in the current files; each file counts once. How often you printed something is not recorded. The month is when the project was created.",
-    noPrice: "Set a filament price in the settings to see costs.",
-  },
-  costs: {
-    title: "Material cost",
-    currency: "Currency",
-    pricePerKg: "Price per kg",
-    perMaterial: "Different price per material",
-    hint: "0 = don't show costs. Files with several materials use the general price.",
   },
   gcode: {
     noPaths: "There is no 3D view for this G-code file.",

@@ -20,7 +20,7 @@ export interface AlbumQuery {
 }
 
 const PRESETS: DatePreset[] = ["all", "today", "7d", "30d", "year", "custom"];
-const SORTS: SortChoice[] = ["auto", "createdDesc", "updatedDesc", "nameAsc", "printTimeDesc", "versionsDesc"];
+const SORTS: SortChoice[] = ["auto", "createdDesc", "updatedDesc", "nameAsc", "printTimeDesc", "weightDesc", "versionsDesc"];
 
 const strings = (v: unknown): string[] =>
   Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string"))].sort() : [];

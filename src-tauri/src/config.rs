@@ -85,12 +85,6 @@ pub struct Settings {
     /// So viele automatische Sicherungen je Bibliothek behalten (0 = alle).
     pub backup_keep: u32,
     pub library_backups: BTreeMap<String, LibraryBackups>,
-    /// Währung (ISO 4217) für Materialkosten.
-    pub currency: String,
-    /// Filamentpreis je Kilogramm (0 = nicht angegeben, keine Kosten anzeigen).
-    pub filament_price_per_kg: f64,
-    /// Abweichende Preise je Filamenttyp („PETG“ → Preis je kg).
-    pub filament_prices: BTreeMap<String, f64>,
 }
 
 impl Default for Settings {
@@ -112,9 +106,6 @@ impl Default for Settings {
             backup_interval_days: 7,
             backup_keep: 5,
             library_backups: BTreeMap::new(),
-            currency: "EUR".into(),
-            filament_price_per_kg: 0.0,
-            filament_prices: BTreeMap::new(),
         }
     }
 }
@@ -135,9 +126,6 @@ pub struct SettingsPatch {
     pub backup_dir: Option<PathBuf>,
     pub backup_interval_days: Option<u32>,
     pub backup_keep: Option<u32>,
-    pub currency: Option<String>,
-    pub filament_price_per_kg: Option<f64>,
-    pub filament_prices: Option<BTreeMap<String, f64>>,
 }
 
 /// Anzeigename einer Bibliothek aus ihrem Ordnernamen.
@@ -145,10 +133,6 @@ fn folder_label(path: &Path) -> String {
     path.file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| path.to_string_lossy().into_owned())
-}
-
-fn valid_price(p: f64) -> bool {
-    p.is_finite() && (0.0..=100_000.0).contains(&p)
 }
 
 impl Settings {
@@ -192,22 +176,6 @@ impl Settings {
         }
         if let Some(v) = patch.backup_keep {
             self.backup_keep = v;
-        }
-        if let Some(v) = patch.currency {
-            let v = v.trim().to_ascii_uppercase();
-            if v.len() == 3 && v.bytes().all(|b| b.is_ascii_alphabetic()) {
-                self.currency = v;
-            }
-        }
-        if let Some(v) = patch.filament_price_per_kg.filter(|v| valid_price(*v)) {
-            self.filament_price_per_kg = v;
-        }
-        if let Some(v) = patch.filament_prices {
-            self.filament_prices = v
-                .into_iter()
-                .map(|(k, p)| (k.trim().to_string(), p))
-                .filter(|(k, p)| !k.is_empty() && valid_price(*p))
-                .collect();
         }
         if let Some(v) = patch.default_slicers {
             self.default_slicers = v
@@ -278,18 +246,12 @@ mod tests {
     }
 
     #[test]
-    fn prices_backup_and_libraries_are_validated() {
+    fn backup_and_libraries_are_validated() {
         let mut s = Settings::default();
         s.apply(SettingsPatch {
-            currency: Some(" chf ".into()),
-            filament_price_per_kg: Some(f64::NAN),
-            filament_prices: Some([("PLA ".into(), 19.5), ("X".into(), -1.0)].into()),
             backup_interval_days: Some(0),
             ..Default::default()
         });
-        assert_eq!(s.currency, "CHF");
-        assert_eq!(s.filament_price_per_kg, 0.0);
-        assert_eq!(s.filament_prices, [("PLA".to_string(), 19.5)].into());
         assert_eq!(s.backup_interval_days, 1);
 
         s.remember_library(Path::new("/daten/Firma"));

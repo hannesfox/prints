@@ -16,7 +16,7 @@ import { ProjectTile } from "./ProjectTile";
 const PAD_X = 24; // entspricht px-6
 const GAP = 16;
 const HEADER_H = 48;
-const CAPTION_H = 44;
+const CAPTION_H = 60;
 
 export function LibraryGrid() {
   const scrollRef = useRef<HTMLDivElement>(null);

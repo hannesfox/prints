@@ -24,12 +24,6 @@ export interface Settings {
   backupKeep: number;
   /** Bibliotheks-ID → letzte Sicherung */
   libraryBackups: Record<string, LibraryBackups>;
-  /** ISO 4217, z. B. „EUR“ */
-  currency: string;
-  /** Allgemeiner Filamentpreis; 0 = keine Kosten anzeigen */
-  filamentPricePerKg: number;
-  /** Abweichende Preise je Filamenttyp */
-  filamentPrices: Record<string, number>;
 }
 
 export type BackupMode = "manual" | "auto";
@@ -178,7 +172,7 @@ export interface ImportReport {
 
 export type FileKind = "3mf" | "stl" | "step" | "obj" | "gcode";
 
-export type ProjectSort = "createdDesc" | "updatedDesc" | "nameAsc" | "printTimeDesc" | "versionsDesc";
+export type ProjectSort = "createdDesc" | "updatedDesc" | "nameAsc" | "printTimeDesc" | "weightDesc" | "versionsDesc";
 
 export type DateField = "created" | "updated";
 
@@ -223,6 +217,9 @@ export interface ProjectSummary {
   /** Für Hover-Live-3D */
   coverKind: FileKind | null;
   coverSize: number | null;
+  /** Summe über die Dateien des Projekts (Angaben des Slicers) */
+  printTimeS: number | null;
+  weightG: number | null;
 }
 
 export interface Page<T> {

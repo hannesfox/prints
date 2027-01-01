@@ -204,5 +204,5 @@ Kurz und datiert. Abweichungen von CLAUDE.md und nicht dort geregelte Entscheidu
 - **Titelbild:** Eigene Bilder verkleinert das Frontend auf höchstens 1024 px; sie liegen in `.printvault/covers/`.
 - **G-Code:** Metadaten aus Kopf (8 MB) und Ende (1 MB) der Datei. Der Viewer zeigt Linien, höchstens 2 Mio. Bahnstücke und nur Außenflächen, wenn die Datei Bahntypen kennt. Die Bahnen in `.bgcode` sind speziell komprimiert (Heatshrink, MeatPack) und werden nicht gelesen. Neue Abhängigkeiten `base64` und `flate2` (waren schon indirekt dabei).
 - **OBJ** gilt wie STL als Millimeter mit Z nach oben, Materialien werden ignoriert.
-- **Statistik ohne Druckprotokoll:** Grundlage sind die Slicer-Angaben der aktuellen Versionen, jede Datei zählt einmal, der Monat ist der des Projekts. G-Code neben einer 3MF mit Gewicht zählt nicht doppelt. Kosten werden nur angezeigt, nicht gespeichert.
+- **Statistik ohne Druckprotokoll:** Grundlage sind die Slicer-Angaben der aktuellen Versionen, jede Datei zählt einmal, der Monat ist der des Projekts. G-Code neben einer 3MF mit Gewicht zählt nicht doppelt. Raster und Sortierung nutzen dieselbe Summe je Projekt. Filamentpreise und Kosten sind auf Wunsch wieder entfallen.
 - **Beim Release:** `docs/guide.html` um diese Funktionen ergänzen; der Knopf „Ordner wechseln…“ heißt jetzt „Weitere Bibliothek hinzufügen…“.

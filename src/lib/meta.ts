@@ -1,6 +1,6 @@
 // Anzeige der normalisierten Metadaten (Schlüssel aus dem Backend, siehe formats/*).
 import { numberLocale, t } from "@/i18n";
-import { formatPrintTime } from "./format";
+import { formatPrintTime, formatWeight } from "./format";
 
 export interface MetaRow {
   key: string;
@@ -40,7 +40,7 @@ export function formatMetaValue(key: string, value: string): string {
     case "print_time_s":
       return Number.isFinite(n) ? formatPrintTime(n) : value;
     case "weight_g":
-      return Number.isFinite(n) ? `${num(n, n < 10 ? 1 : 0)} g` : value;
+      return Number.isFinite(n) ? formatWeight(n) : value;
     case "triangles":
     case "plates":
       return Number.isFinite(n) ? num(n) : value;
