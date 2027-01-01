@@ -5,6 +5,7 @@ import { useLibraryStatus } from "@/hooks/useSettings";
 import { errorMessage } from "@/lib/errors";
 import { useImportStore } from "@/store/import";
 import { t } from "@/i18n";
+import { LibraryList } from "./LibraryList";
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -25,6 +26,7 @@ export function LibraryFolderPicker() {
 
   return (
     <div className="space-y-3">
+      <LibraryList />
       <dl className="text-sm">
         <Row label={t.settings.libraryFolder} value={status?.libraryPath ?? "–"} />
         <Row label={t.settings.libraryId} value={status?.libraryId ?? "–"} />
@@ -32,13 +34,13 @@ export function LibraryFolderPicker() {
       </dl>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={change.run} disabled={change.isPending || importing}>
-          {t.settings.changeFolder}
+          {t.libraries.add}
         </Button>
         <Button variant="outline" onClick={() => rescan.mutate()} disabled={importing}>
           {importing ? t.importer.running : t.importer.rescan}
         </Button>
       </div>
-      {[change.error, rescan.error].map(
+      {[rescan.error].map(
         (err, i) =>
           err != null && (
             <p key={i} role="alert" className="text-sm text-destructive">

@@ -71,7 +71,7 @@ pub fn verify_library(
              FROM files f
              JOIN projects p ON p.id = f.project_id
              JOIN versions v ON v.id = f.head_version_id
-             WHERE f.deleted_at IS NULL
+             WHERE f.deleted_at IS NULL AND p.deleted_at IS NULL
              ORDER BY p.folder_name, f.file_name",
         )?;
         let rows = stmt.query_map([], |r| {

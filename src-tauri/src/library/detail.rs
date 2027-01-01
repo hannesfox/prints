@@ -40,6 +40,8 @@ pub struct ProjectDetail {
     pub notes: String,
     pub tags: Vec<String>,
     pub cover_file_id: Option<String>,
+    /// Absoluter Pfad des eigenen Titelbilds, falls gesetzt.
+    pub cover_image: Option<String>,
     pub files: Vec<FileInfo>,
 }
 
@@ -48,8 +50,9 @@ impl LibraryService {
         let conn = self.db.conn()?;
         let mut detail = conn
             .query_row(
-                "SELECT id, name, folder_name, created_at, updated_at, favorite, notes, cover_file_id
-                 FROM projects WHERE id = ?1",
+                "SELECT id, name, folder_name, created_at, updated_at, favorite, notes, cover_file_id,
+                    cover_image
+                 FROM projects WHERE id = ?1 AND deleted_at IS NULL",
                 [id],
                 |r| {
                     Ok(ProjectDetail {
@@ -61,6 +64,10 @@ impl LibraryService {
                         favorite: r.get::<_, i64>(5)? != 0,
                         notes: r.get(6)?,
                         cover_file_id: r.get(7)?,
+                        cover_image: r.get::<_, Option<String>>(8)?.map(|c| {
+                            let path = self.layout.covers_dir().join(c);
+                            path.to_string_lossy().into_owned()
+                        }),
                         tags: Vec::new(),
                         files: Vec::new(),
                     })
@@ -158,7 +165,7 @@ impl LibraryService {
             .db
             .conn()?
             .query_row(
-                "SELECT folder_name FROM projects WHERE id = ?1",
+                "SELECT folder_name FROM projects WHERE id = ?1 AND deleted_at IS NULL",
                 [project_id],
                 |r| r.get(0),
             )

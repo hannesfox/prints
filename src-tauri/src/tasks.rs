@@ -1,13 +1,16 @@
 //! Hintergrundaufgaben mit Events ans Frontend: Import, Watcher, Re-Scans.
 
 use std::collections::BTreeSet;
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::error::AppError;
+use crate::library::backup::BackupReport;
 use crate::library::importer::{self, ImportIssue, ImportOptions, ImportReport};
+use crate::library::{LibraryError, LibraryService};
 use crate::state::AppState;
 use crate::watcher::{self, WatchConfig, WatchOutcome, WatchSignal};
 
@@ -20,6 +23,8 @@ pub const EVT_WATCHER_ERROR: &str = "watcher://error";
 pub const EVT_THUMBNAIL_READY: &str = "thumbnails://ready";
 pub const EVT_THUMBNAIL_NEEDED: &str = "thumbnails://needed";
 pub const EVT_BACKUP_PROGRESS: &str = "backup://progress";
+pub const EVT_BACKUP_FINISHED: &str = "backup://finished";
+pub const EVT_BACKUP_FAILED: &str = "backup://failed";
 
 /// Versionen pro Analyse-Runde.
 const ANALYSIS_BATCH: usize = 16;
@@ -43,6 +48,9 @@ struct NewVersion<'a> {
     project_id: &'a str,
     file_name: &'a str,
     number: u32,
+    /// Gesetzt, wenn eine lose Datei nur über den Namen zugeordnet wurde.
+    /// Die Oberfläche bietet dann „Als eigenes Projekt ablegen“ an.
+    matched_version_id: Option<&'a str>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -225,6 +233,123 @@ fn spawn_periodic_rescan(app: AppHandle, stop: std::sync::Arc<std::sync::atomic:
     });
 }
 
+// ── Wartung: automatische Sicherung, abgelaufene Projekte ────────────────
+
+/// Abstand der Prüfungen; die erste kommt kurz nach dem Start.
+const MAINTENANCE_TICK: Duration = Duration::from_secs(60);
+/// Nach einer fehlgeschlagenen Sicherung (z. B. Laufwerk fehlt) so lange warten.
+const BACKUP_RETRY: Duration = Duration::from_secs(60 * 60);
+const PURGE_INTERVAL: Duration = Duration::from_secs(60 * 60);
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BackupFailed {
+    code: &'static str,
+    message: String,
+}
+
+/// Sichert die Bibliothek und merkt Zeitpunkt und Datei. Überzählige
+/// automatische Sicherungen werden danach gelöscht.
+pub fn run_backup(
+    app: &AppHandle,
+    lib: &LibraryService,
+    dir: &Path,
+    auto: bool,
+) -> Result<BackupReport, AppError> {
+    let mut last: Option<Instant> = None;
+    let report = lib.create_backup(dir, |p| {
+        // Automatische Sicherungen laufen still im Hintergrund.
+        if !auto
+            && (p.done == p.total || last.is_none_or(|t| t.elapsed() >= Duration::from_millis(150)))
+        {
+            last = Some(Instant::now());
+            let _ = app.emit(EVT_BACKUP_PROGRESS, p);
+        }
+    })?;
+    let file = Path::new(&report.path);
+    let (settings, surplus) =
+        app.state::<AppState>()
+            .record_backup(&lib.info().library_id, dir, auto.then_some(file))?;
+    crate::config::save(app, &settings)?;
+    for old in surplus {
+        match std::fs::remove_file(&old) {
+            Ok(()) => tracing::info!(path = %old.display(), "Alte automatische Sicherung gelöscht"),
+            Err(e) => {
+                tracing::warn!(path = %old.display(), error = %e, "Alte Sicherung nicht gelöscht")
+            }
+        }
+    }
+    Ok(report)
+}
+
+/// Läuft, solange die App läuft (einmal beim Start aufrufen).
+pub fn spawn_maintenance(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        // (Bibliotheks-ID, Zeitpunkt) des letzten Fehlschlags
+        let mut failed: Option<(String, Instant)> = None;
+        let mut purged: Option<(String, Instant)> = None;
+        loop {
+            tokio::time::sleep(MAINTENANCE_TICK).await;
+            let state = app.state::<AppState>();
+            let Ok(lib) = state.library() else { continue };
+            let id = lib.info().library_id.clone();
+            let recent = |last: &Option<(String, Instant)>, wait: Duration| {
+                last.as_ref()
+                    .is_some_and(|(l, t)| *l == id && t.elapsed() < wait)
+            };
+
+            if !recent(&purged, PURGE_INTERVAL) {
+                purged = Some((id.clone(), Instant::now()));
+                let lib = lib.clone();
+                let n = tauri::async_runtime::spawn_blocking(move || {
+                    lib.purge_expired(chrono::Utc::now())
+                })
+                .await;
+                match n {
+                    Ok(Ok(n)) if n > 0 => emit_changed(&app, Vec::new()),
+                    Ok(Err(e)) => tracing::warn!(error = %e, "Papierkorb nicht geprüft"),
+                    _ => {}
+                }
+            }
+
+            if recent(&failed, BACKUP_RETRY) {
+                continue;
+            }
+            let Some((lib, dir)) = state.auto_backup_due(chrono::Utc::now()) else {
+                continue;
+            };
+            let handle = app.clone();
+            let result =
+                tauri::async_runtime::spawn_blocking(move || run_backup(&handle, &lib, &dir, true))
+                    .await
+                    .unwrap_or_else(|e| Err(AppError::Internal(e.to_string())));
+            match result {
+                Ok(report) => {
+                    failed = None;
+                    let _ = app.emit(EVT_BACKUP_FINISHED, report);
+                }
+                // Gerade läuft eine Sicherung von Hand: nächstes Mal wieder prüfen.
+                Err(AppError::Library(LibraryError::BackupRunning)) => {}
+                Err(e) => {
+                    tracing::warn!(error = %e, "Automatische Sicherung fehlgeschlagen");
+                    // Nur beim ersten Mal melden, sonst käme stündlich ein Hinweis.
+                    if failed.as_ref().is_none_or(|(l, _)| *l != id) {
+                        let _ = app.emit(
+                            EVT_BACKUP_FAILED,
+                            BackupFailed {
+                                code: e.code(),
+                                message: e.to_string(),
+                            },
+                        );
+                    }
+                    failed = Some((id, Instant::now()));
+                }
+            }
+        }
+    });
+}
+
 fn emit_signal(app: &AppHandle, signal: WatchSignal) {
     match signal {
         WatchSignal::Batch(outcomes) => {
@@ -239,6 +364,7 @@ fn emit_signal(app: &AppHandle, signal: WatchSignal) {
                         project_id,
                         file_name,
                         number,
+                        matched_version_id,
                     } => {
                         changed.insert(project_id.clone());
                         let _ = app.emit(
@@ -247,6 +373,7 @@ fn emit_signal(app: &AppHandle, signal: WatchSignal) {
                                 project_id,
                                 file_name,
                                 number: *number,
+                                matched_version_id: matched_version_id.as_deref(),
                             },
                         );
                     }
@@ -296,9 +423,10 @@ fn emit_signal(app: &AppHandle, signal: WatchSignal) {
 pub fn on_library_opened(app: &AppHandle) {
     let state = app.state::<AppState>();
     let Ok(lib) = state.library() else { return };
-    let dir = lib.layout().thumbnails_dir();
-    if let Err(e) = app.asset_protocol_scope().allow_directory(&dir, false) {
-        tracing::warn!(error = %e, "Vorschaubild-Ordner nicht freigegeben");
+    for dir in [lib.layout().thumbnails_dir(), lib.layout().covers_dir()] {
+        if let Err(e) = app.asset_protocol_scope().allow_directory(&dir, false) {
+            tracing::warn!(error = %e, "Vorschaubild-Ordner nicht freigegeben");
+        }
     }
     crate::tray::refresh_soon(app);
     if let Err(e) = lib.reset_thumbnail_failures() {

@@ -13,7 +13,8 @@ interface Props {
   view: ViewPreset;
   onView: (v: ViewPreset) => void;
   wireframe: boolean;
-  onWireframe: (on: boolean) => void;
+  /** Fehlt bei Druckbahnen: dort gibt es keine Flächen */
+  onWireframe?: (on: boolean) => void;
 }
 
 const chip = "rounded px-2 py-0.5 transition-colors duration-150";
@@ -35,19 +36,21 @@ export function ViewerToolbar({ view, onView, wireframe, onWireframe }: Props) {
           </button>
         ))}
       </div>
-      <button
-        type="button"
-        aria-pressed={wireframe}
-        onClick={() => onWireframe(!wireframe)}
-        className={cn(
-          chip,
-          "flex items-center gap-1 rounded-md bg-muted/80 py-1 backdrop-blur",
-          wireframe ? "text-primary" : "text-muted-foreground hover:text-foreground",
-        )}
-      >
-        <Box className="size-3.5" />
-        {t.viewer.wireframe}
-      </button>
+      {onWireframe && (
+        <button
+          type="button"
+          aria-pressed={wireframe}
+          onClick={() => onWireframe(!wireframe)}
+          className={cn(
+            chip,
+            "flex items-center gap-1 rounded-md bg-muted/80 py-1 backdrop-blur",
+            wireframe ? "text-primary" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <Box className="size-3.5" />
+          {t.viewer.wireframe}
+        </button>
+      )}
     </div>
   );
 }

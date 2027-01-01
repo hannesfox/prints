@@ -1,7 +1,7 @@
 //! App-Einstellungen. Liegen nicht in der Bibliothek, sondern im App-Config-Verzeichnis
 //! (`tauri-plugin-store`, Datei `settings.json`).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use std::collections::BTreeMap;
 
@@ -23,11 +23,41 @@ pub enum Theme {
     Dark,
 }
 
+/// Sicherung von Hand oder nach Zeitplan.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum BackupMode {
+    #[default]
+    Manual,
+    Auto,
+}
+
+/// Eine der eingerichteten Bibliotheken (z. B. „Privat“, „Firma“).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryEntry {
+    pub path: PathBuf,
+    pub name: String,
+}
+
+/// Sicherungen einer Bibliothek (Schlüssel in den Einstellungen: Bibliotheks-ID).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct LibraryBackups {
+    /// Letzte erfolgreiche Sicherung (ISO 8601 UTC)
+    pub last_at: Option<String>,
+    /// Automatisch angelegte ZIP-Dateien, älteste zuerst. Nur diese werden beim
+    /// Ausdünnen gelöscht, von Hand erstellte nie.
+    pub auto_files: Vec<PathBuf>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
-    /// Absoluter Pfad des Bibliotheksordners (nur hier absolut, nie in der DB).
+    /// Absoluter Pfad der geöffneten Bibliothek (nur hier absolut, nie in der DB).
     pub library_path: Option<PathBuf>,
+    /// Alle eingerichteten Bibliotheken, die geöffnete eingeschlossen.
+    pub libraries: Vec<LibraryEntry>,
     /// Ersteinrichtung abgeschlossen?
     pub onboarding_completed: bool,
     pub theme: Theme,
@@ -46,14 +76,28 @@ pub struct Settings {
     pub close_to_tray: bool,
     /// Zuletzt gewählter Ordner für Sicherungen.
     pub backup_dir: Option<PathBuf>,
-    /// Zeitpunkt der letzten erfolgreichen Sicherung (ISO 8601 UTC).
+    /// Bis 0.5.x: Zeitpunkt der letzten Sicherung. Wandert in `library_backups`.
+    #[serde(skip_serializing)]
     pub last_backup_at: Option<String>,
+    pub backup_mode: BackupMode,
+    /// Abstand automatischer Sicherungen in Tagen.
+    pub backup_interval_days: u32,
+    /// So viele automatische Sicherungen je Bibliothek behalten (0 = alle).
+    pub backup_keep: u32,
+    pub library_backups: BTreeMap<String, LibraryBackups>,
+    /// Währung (ISO 4217) für Materialkosten.
+    pub currency: String,
+    /// Filamentpreis je Kilogramm (0 = nicht angegeben, keine Kosten anzeigen).
+    pub filament_price_per_kg: f64,
+    /// Abweichende Preise je Filamenttyp („PETG“ → Preis je kg).
+    pub filament_prices: BTreeMap<String, f64>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
         Self {
             library_path: None,
+            libraries: Vec::new(),
             onboarding_completed: false,
             theme: Theme::System,
             max_versions_per_file: 0,
@@ -64,6 +108,13 @@ impl Default for Settings {
             close_to_tray: true,
             backup_dir: None,
             last_backup_at: None,
+            backup_mode: BackupMode::Manual,
+            backup_interval_days: 7,
+            backup_keep: 5,
+            library_backups: BTreeMap::new(),
+            currency: "EUR".into(),
+            filament_price_per_kg: 0.0,
+            filament_prices: BTreeMap::new(),
         }
     }
 }
@@ -80,9 +131,37 @@ pub struct SettingsPatch {
     pub import_subfolders_as_projects: Option<bool>,
     pub default_slicers: Option<BTreeMap<String, String>>,
     pub close_to_tray: Option<bool>,
+    pub backup_mode: Option<BackupMode>,
+    pub backup_dir: Option<PathBuf>,
+    pub backup_interval_days: Option<u32>,
+    pub backup_keep: Option<u32>,
+    pub currency: Option<String>,
+    pub filament_price_per_kg: Option<f64>,
+    pub filament_prices: Option<BTreeMap<String, f64>>,
+}
+
+/// Anzeigename einer Bibliothek aus ihrem Ordnernamen.
+fn folder_label(path: &Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| path.to_string_lossy().into_owned())
+}
+
+fn valid_price(p: f64) -> bool {
+    p.is_finite() && (0.0..=100_000.0).contains(&p)
 }
 
 impl Settings {
+    /// Nimmt `path` in die Liste auf, falls noch nicht vorhanden.
+    pub fn remember_library(&mut self, path: &Path) {
+        if !self.libraries.iter().any(|l| l.path == path) {
+            self.libraries.push(LibraryEntry {
+                path: path.to_path_buf(),
+                name: folder_label(path),
+            });
+        }
+    }
+
     pub fn apply(&mut self, patch: SettingsPatch) {
         if let Some(v) = patch.onboarding_completed {
             self.onboarding_completed = v;
@@ -102,10 +181,38 @@ impl Settings {
         if let Some(v) = patch.close_to_tray {
             self.close_to_tray = v;
         }
+        if let Some(v) = patch.backup_mode {
+            self.backup_mode = v;
+        }
+        if let Some(v) = patch.backup_dir {
+            self.backup_dir = Some(v);
+        }
+        if let Some(v) = patch.backup_interval_days {
+            self.backup_interval_days = v.clamp(1, 365);
+        }
+        if let Some(v) = patch.backup_keep {
+            self.backup_keep = v;
+        }
+        if let Some(v) = patch.currency {
+            let v = v.trim().to_ascii_uppercase();
+            if v.len() == 3 && v.bytes().all(|b| b.is_ascii_alphabetic()) {
+                self.currency = v;
+            }
+        }
+        if let Some(v) = patch.filament_price_per_kg.filter(|v| valid_price(*v)) {
+            self.filament_price_per_kg = v;
+        }
+        if let Some(v) = patch.filament_prices {
+            self.filament_prices = v
+                .into_iter()
+                .map(|(k, p)| (k.trim().to_string(), p))
+                .filter(|(k, p)| !k.is_empty() && valid_price(*p))
+                .collect();
+        }
         if let Some(v) = patch.default_slicers {
             self.default_slicers = v
                 .into_iter()
-                .filter(|(k, _)| matches!(k.as_str(), "3mf" | "stl" | "step"))
+                .filter(|(k, _)| crate::formats::FileKind::parse(k).is_some())
                 .collect();
         }
     }
@@ -128,7 +235,7 @@ pub fn load<R: Runtime>(app: &AppHandle<R>) -> Settings {
             return Settings::default();
         }
     };
-    store
+    let mut settings: Settings = store
         .get(STORE_KEY)
         .and_then(|v| match serde_json::from_value(v) {
             Ok(s) => Some(s),
@@ -137,7 +244,12 @@ pub fn load<R: Runtime>(app: &AppHandle<R>) -> Settings {
                 None
             }
         })
-        .unwrap_or_default()
+        .unwrap_or_default();
+    // Bis 0.5.x gab es nur eine Bibliothek.
+    if let Some(path) = settings.library_path.clone() {
+        settings.remember_library(&path);
+    }
+    settings
 }
 
 pub fn save<R: Runtime>(app: &AppHandle<R>, settings: &Settings) -> Result<(), ConfigError> {
@@ -163,6 +275,27 @@ mod tests {
         assert_eq!(s.max_versions_per_file, 20);
         assert_eq!(s.rescan_interval_minutes, 5);
         assert!(s.import_subfolders_as_projects);
+    }
+
+    #[test]
+    fn prices_backup_and_libraries_are_validated() {
+        let mut s = Settings::default();
+        s.apply(SettingsPatch {
+            currency: Some(" chf ".into()),
+            filament_price_per_kg: Some(f64::NAN),
+            filament_prices: Some([("PLA ".into(), 19.5), ("X".into(), -1.0)].into()),
+            backup_interval_days: Some(0),
+            ..Default::default()
+        });
+        assert_eq!(s.currency, "CHF");
+        assert_eq!(s.filament_price_per_kg, 0.0);
+        assert_eq!(s.filament_prices, [("PLA".to_string(), 19.5)].into());
+        assert_eq!(s.backup_interval_days, 1);
+
+        s.remember_library(Path::new("/daten/Firma"));
+        s.remember_library(Path::new("/daten/Firma"));
+        assert_eq!(s.libraries.len(), 1);
+        assert_eq!(s.libraries[0].name, "Firma");
     }
 
     #[test]

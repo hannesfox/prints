@@ -8,7 +8,7 @@ Diese Datei ist die verbindliche Bauanleitung für das Projekt. Lies sie vollst�
 
 ## 1. Projektziel
 
-Eine plattformübergreifende Desktop-App (Windows, macOS, Linux) zur Verwaltung von 3D-Druckdateien (`.3mf`, `.stl`, `.step`/`.stp`) – aufgebaut wie die Apple-Fotos-Mediathek, nur für 3D-Modelle.
+Eine plattformübergreifende Desktop-App (Windows, macOS, Linux) zur Verwaltung von 3D-Druckdateien (`.3mf`, `.stl`, `.step`/`.stp`, `.obj`, `.gcode`/`.gco`/`.bgcode`) – aufgebaut wie die Apple-Fotos-Mediathek, nur für 3D-Modelle.
 
 Kernfunktionen:
 
@@ -169,6 +169,8 @@ printvault/
 │  ├─ objects/                        # Git-artiger Blob-Speicher
 │  │  └─ ab/cdef0123…                 # Dateiname = blake3-Hash (hex), erste 2 Zeichen = Unterordner
 │  ├─ thumbnails/<file_id>.png
+│  ├─ covers/                         # eigene Titelbilder
+│  ├─ trash/<projekt_id>/             # „Zuletzt gelöscht“, 30 Tage
 │  ├─ tmp/                            # Zwischenablage für atomare Operationen
 │  └─ library.json                    # Bibliotheks-ID + Schema-Version
 ├─ Benchy_2026-12-10/                 # Projektordner
@@ -282,7 +284,7 @@ Inspiriert von Git, aber **selbst implementiert** (keine `git`-Abhängigkeit, ke
 
 1. **Inhaltsadressiert:** Blob-Name = `blake3(Dateiinhalt)` als Hex. Gleicher Inhalt wird nur einmal gespeichert (Deduplizierung).
 2. **Neue Version nur bei geändertem Inhalt:** Ist der Hash identisch mit dem HEAD-Blob → keine neue Version (Slicer speichern manchmal ohne Änderung).
-3. **Verlauf ist linear und unveränderlich.** Versionen werden nie überschrieben.
+3. **Verlauf ist linear und unveränderlich.** Versionen werden nie überschrieben. Einzige Ausnahme: „Als eigenes Projekt ablegen“ verschiebt eine falsch zugeordnete neueste Version (siehe `docs/DECISIONS.md`, 2027-01-01).
 4. **Wiederherstellen ist nicht-destruktiv:** Wiederherstellen von v2 bei HEAD = v5 erzeugt **v6** mit Blob von v2, `source='restore'`, `restored_from=v2`, Nachricht „Wiederhergestellt aus Version 2“. Danach wird die Arbeitskopie im Projektordner ersetzt. So kann man jederzeit auch zu v5 zurück.
 5. **Weitere Aktionen pro Version:**
    - „Als Kopie exportieren…“ (Speichern-Dialog, Blob dorthin kopieren)
@@ -318,7 +320,7 @@ Befehl „Bibliothek prüfen“ in den Einstellungen: alle Blobs neu hashen, feh
 
 - `notify` **rekursiv** auf den Bibliotheksordner, mit `notify-debouncer-full` (Timeout ca. 1500 ms).
 - **Ignorieren:** alles unter `.printvault/`, versteckte Dateien, temporäre Dateien (`*.tmp`, `*.part`, `~*`, `.~lock*`, Dateien die mit `.` beginnen), nicht unterstützte Endungen.
-- Unterstützte Endungen (case-insensitive): `.3mf`, `.stl`, `.step`, `.stp`.
+- Unterstützte Endungen (case-insensitive): `.3mf`, `.stl`, `.step`, `.stp`, `.obj`, `.gcode`, `.gco`, `.bgcode`.
 - Events werden über einen `tokio::mpsc`-Kanal an **einen** einzelnen Worker gereiht (keine parallelen Schreibzugriffe auf dieselbe Datei).
 
 ### 8.2 Stabilitätsprüfung (`watcher::stability`)

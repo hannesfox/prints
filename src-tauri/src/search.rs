@@ -29,9 +29,9 @@ fn head_meta_exists(key: &str, cond: &str) -> String {
     )
 }
 
-/// WHERE-Klausel (inkl. „WHERE“ oder leer) und Parameter für eine Abfrage.
+/// WHERE-Klausel (inkl. „WHERE“) und Parameter für eine Abfrage.
 pub fn filter_sql(q: &ProjectQuery) -> (String, Vec<Value>) {
-    let mut filters: Vec<String> = Vec::new();
+    let mut filters: Vec<String> = vec!["p.deleted_at IS NULL".into()];
     let mut args: Vec<Value> = Vec::new();
     let text = |s: &str| Value::Text(s.to_string());
 
@@ -48,7 +48,7 @@ pub fn filter_sql(q: &ProjectQuery) -> (String, Vec<Value>) {
         .kinds
         .iter()
         .map(String::as_str)
-        .filter(|k| matches!(*k, "3mf" | "stl" | "step"))
+        .filter(|k| crate::formats::FileKind::parse(k).is_some())
         .collect();
     if !kinds.is_empty() {
         let marks = vec!["?"; kinds.len()].join(",");
@@ -94,12 +94,7 @@ pub fn filter_sql(q: &ProjectQuery) -> (String, Vec<Value>) {
         args.extend(q.filaments.iter().map(|v| text(v)));
     }
 
-    let sql = if filters.is_empty() {
-        String::new()
-    } else {
-        format!("WHERE {}", filters.join(" AND "))
-    };
-    (sql, args)
+    (format!("WHERE {}", filters.join(" AND ")), args)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -136,6 +131,7 @@ pub fn facets(conn: &Connection) -> Result<Facets, DbError> {
     let tags = {
         let mut stmt = conn.prepare(
             "SELECT t.name, COUNT(pt.project_id) FROM tags t JOIN project_tags pt ON pt.tag_id = t.id
+             JOIN projects p ON p.id = pt.project_id WHERE p.deleted_at IS NULL
              GROUP BY t.id",
         )?;
         let rows = stmt.query_map([], |r| {
@@ -147,7 +143,8 @@ pub fn facets(conn: &Connection) -> Result<Facets, DbError> {
     let mut stmt = conn.prepare(
         "SELECT DISTINCT f.project_id, m.key, m.value FROM files f
          JOIN meta m ON m.version_id = f.head_version_id
-         WHERE f.deleted_at IS NULL AND m.key IN ('printer', 'filament_type', 'slicer')",
+         JOIN projects p ON p.id = f.project_id
+         WHERE f.deleted_at IS NULL AND p.deleted_at IS NULL AND m.key IN ('printer', 'filament_type', 'slicer')",
     )?;
     let rows = stmt.query_map([], |r| {
         Ok((

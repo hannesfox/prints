@@ -41,11 +41,12 @@ impl LibraryService {
              FROM files f
              JOIN versions v ON v.id = f.head_version_id
              JOIN projects p ON p.id = f.project_id
-             WHERE f.deleted_at IS NULL
+             WHERE f.deleted_at IS NULL AND p.deleted_at IS NULL
                AND v.blob_hash IN (
                  SELECT v2.blob_hash FROM files f2
                  JOIN versions v2 ON v2.id = f2.head_version_id
-                 WHERE f2.deleted_at IS NULL
+                 JOIN projects p2 ON p2.id = f2.project_id
+                 WHERE f2.deleted_at IS NULL AND p2.deleted_at IS NULL
                  GROUP BY v2.blob_hash HAVING COUNT(*) > 1)
              ORDER BY p.updated_at DESC, f.file_name COLLATE NOCASE",
         )?;

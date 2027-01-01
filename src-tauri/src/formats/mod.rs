@@ -1,6 +1,8 @@
 //! Erkennung der unterstützten Dateitypen, Filter für Kandidaten-Dateien und
 //! Analyse (Metadaten + eingebettete Vorschaubilder).
 
+pub mod gcode;
+pub mod obj;
 pub mod step;
 pub mod stl;
 pub mod threemf;
@@ -20,6 +22,10 @@ pub enum FileKind {
     Stl,
     #[serde(rename = "step")]
     Step,
+    #[serde(rename = "obj")]
+    Obj,
+    #[serde(rename = "gcode")]
+    Gcode,
 }
 
 impl FileKind {
@@ -30,6 +36,8 @@ impl FileKind {
             "3mf" => Some(Self::ThreeMf),
             "stl" => Some(Self::Stl),
             "step" | "stp" => Some(Self::Step),
+            "obj" => Some(Self::Obj),
+            "gcode" | "gco" | "bgcode" => Some(Self::Gcode),
             _ => None,
         }
     }
@@ -40,6 +48,8 @@ impl FileKind {
             Self::ThreeMf => "3mf",
             Self::Stl => "stl",
             Self::Step => "step",
+            Self::Obj => "obj",
+            Self::Gcode => "gcode",
         }
     }
 }
@@ -59,6 +69,8 @@ pub fn analyze(path: &Path, kind: FileKind) -> std::io::Result<Analysis> {
         FileKind::ThreeMf => threemf::analyze(path),
         FileKind::Stl => stl::analyze(path),
         FileKind::Step => step::analyze(path),
+        FileKind::Obj => obj::analyze(path),
+        FileKind::Gcode => gcode::analyze(path),
     }
 }
 
@@ -68,6 +80,8 @@ impl FileKind {
             "3mf" => Some(Self::ThreeMf),
             "stl" => Some(Self::Stl),
             "step" => Some(Self::Step),
+            "obj" => Some(Self::Obj),
+            "gcode" => Some(Self::Gcode),
             _ => None,
         }
     }
@@ -110,7 +124,11 @@ mod tests {
             FileKind::from_path(Path::new("a.step")),
             Some(FileKind::Step)
         );
-        assert_eq!(FileKind::from_path(Path::new("a.gcode")), None);
+        assert_eq!(
+            FileKind::from_path(Path::new("a.BGCODE")),
+            Some(FileKind::Gcode)
+        );
+        assert_eq!(FileKind::from_path(Path::new("a.zip")), None);
         assert_eq!(FileKind::from_path(Path::new("stl")), None);
     }
 

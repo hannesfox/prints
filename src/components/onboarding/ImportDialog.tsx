@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useStartImport } from "@/hooks/useImport";
+import { leaveLibrary } from "@/hooks/useLibraries";
 import { useSetLibraryPath, useSettings } from "@/hooks/useSettings";
 import { errorMessage } from "@/lib/errors";
 import { useImportStore } from "@/store/import";
@@ -17,6 +18,7 @@ export function ImportDialog() {
 
   const confirm = useMutation({
     mutationFn: async (path: string) => {
+      leaveLibrary();
       await setPath.mutateAsync({ path });
       await start.mutateAsync({
         subfoldersAsProjects: settings?.importSubfoldersAsProjects ?? true,

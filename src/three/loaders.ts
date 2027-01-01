@@ -1,11 +1,12 @@
 // Laden von Modellen für den Viewer: Rohdaten vom Backend, Parsen mit den
 // three.js-Loadern, Z-up → Y-up, auf das Druckbett stellen. LRU-Cache (5).
-import { Box3, BufferGeometry, Group, type Material, Mesh, MeshStandardMaterial, type Object3D, Vector3 } from "three";
+import { Box3, BufferGeometry, Group, LineSegments, type Material, Mesh, MeshStandardMaterial, type Object3D, Vector3 } from "three";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
-import { readModelBytes, readModelMesh } from "@/api/commands";
+import { readModelBytes, readModelMesh, readToolpath } from "@/api/commands";
 import type { FileKind } from "@/api/types";
 import { decodeMeshBuffer, type MeshPayload, meshesToGroup } from "./meshPayload";
 import { convertStep } from "./stepClient";
+import { toolpathObject } from "./toolpath";
 
 export interface LoadedModel {
   /** Normalisiert: Y-up, mittig, steht auf y = 0 (Einheit mm) */
@@ -28,6 +29,9 @@ const CACHE_SIZE = 5;
 
 export const defaultMaterial = () =>
   new MeshStandardMaterial({ color: 0xa9b2bc, roughness: 0.55, metalness: 0.05 });
+
+/** Flächen oder Druckbahnen: hat Geometrie und Material zum Freigeben. */
+const isDrawable = (o: Object3D): o is Mesh | LineSegments => o instanceof Mesh || o instanceof LineSegments;
 
 function countTriangles(obj: Object3D): number {
   let n = 0;
@@ -70,9 +74,10 @@ export function modelFromMeshes(meshes: MeshPayload[]): LoadedModel {
   return model;
 }
 
-/** Holt und parst eine Version (3MF über das Backend, STL/STEP aus den Rohdaten). */
+/** Holt und parst eine Version (3MF, OBJ und G-Code über das Backend, STL/STEP aus den Rohdaten). */
 export async function fetchModel(versionId: string, kind: FileKind): Promise<LoadedModel> {
-  if (kind === "3mf") return modelFromMeshes(decodeMeshBuffer(await readModelMesh(versionId)));
+  if (kind === "3mf" || kind === "obj") return modelFromMeshes(decodeMeshBuffer(await readModelMesh(versionId)));
+  if (kind === "gcode") return normalize(toolpathObject(await readToolpath(versionId)));
   return parseModel(await readModelBytes(versionId), kind);
 }
 
@@ -102,7 +107,7 @@ export function plateModel(model: LoadedModel, plate: number): LoadedModel {
 
 export function disposeObject(obj: Object3D) {
   obj.traverse((o) => {
-    if (o instanceof Mesh) {
+    if (isDrawable(o)) {
       (o.geometry as BufferGeometry).dispose();
       const mats: Material[] = Array.isArray(o.material) ? o.material : [o.material];
       mats.forEach((m) => m.dispose());
@@ -136,7 +141,7 @@ export function loadModel(versionId: string, kind: FileKind): Promise<LoadedMode
 export function cloneForViewer(model: LoadedModel): Object3D {
   const copy = model.object.clone(true);
   copy.traverse((o) => {
-    if (o instanceof Mesh) {
+    if (isDrawable(o)) {
       o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone();
     }
   });
@@ -145,7 +150,7 @@ export function cloneForViewer(model: LoadedModel): Object3D {
 
 export function disposeMaterials(obj: Object3D) {
   obj.traverse((o) => {
-    if (o instanceof Mesh) {
+    if (isDrawable(o)) {
       const mats: Material[] = Array.isArray(o.material) ? o.material : [o.material];
       mats.forEach((m) => m.dispose());
     }

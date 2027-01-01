@@ -14,10 +14,35 @@ export interface Settings {
   defaultSlicers: Partial<Record<FileKind, string>>;
   /** Fenster schließen → im Tray-/Menüleisten-Symbol weiterlaufen */
   closeToTray: boolean;
+  /** Bekannte Bibliotheken zum Umschalten */
+  libraries: LibraryEntry[];
   /** Zuletzt gewählter Sicherungsordner */
   backupDir: string | null;
-  /** Letzte erfolgreiche Sicherung (ISO 8601 UTC) */
-  lastBackupAt: string | null;
+  backupMode: BackupMode;
+  backupIntervalDays: number;
+  /** So viele automatische Sicherungen bleiben je Bibliothek erhalten */
+  backupKeep: number;
+  /** Bibliotheks-ID → letzte Sicherung */
+  libraryBackups: Record<string, LibraryBackups>;
+  /** ISO 4217, z. B. „EUR“ */
+  currency: string;
+  /** Allgemeiner Filamentpreis; 0 = keine Kosten anzeigen */
+  filamentPricePerKg: number;
+  /** Abweichende Preise je Filamenttyp */
+  filamentPrices: Record<string, number>;
+}
+
+export type BackupMode = "manual" | "auto";
+
+export interface LibraryEntry {
+  path: string;
+  name: string;
+}
+
+export interface LibraryBackups {
+  /** ISO 8601 UTC */
+  lastAt: string | null;
+  autoFiles: string[];
 }
 
 export interface CustomSlicer {
@@ -27,7 +52,9 @@ export interface CustomSlicer {
 }
 
 /** Eigene Slicer werden über eigene Commands verwaltet. */
-export type SettingsPatch = Partial<Omit<Settings, "libraryPath" | "customSlicers" | "backupDir" | "lastBackupAt">>;
+export type SettingsPatch = Partial<Omit<Settings, "libraryPath" | "customSlicers" | "libraries" | "libraryBackups" | "backupDir">> & {
+  backupDir?: string;
+};
 
 export interface ImportPreview {
   libraryPath: string;
@@ -149,7 +176,7 @@ export interface ImportReport {
 
 // ── Bibliothek ────────────────────────────────────────────────────────────
 
-export type FileKind = "3mf" | "stl" | "step";
+export type FileKind = "3mf" | "stl" | "step" | "obj" | "gcode";
 
 export type ProjectSort = "createdDesc" | "updatedDesc" | "nameAsc" | "printTimeDesc" | "versionsDesc";
 
@@ -250,6 +277,8 @@ export interface ProjectDetail {
   notes: string;
   tags: string[];
   coverFileId: string | null;
+  /** Eigenes Titelbild (absoluter Pfad), geht jeder Datei vor */
+  coverImage: string | null;
   files: FileInfo[];
 }
 
@@ -331,4 +360,43 @@ export interface BackupReport {
 export interface BackupProgress {
   done: number;
   total: number;
+}
+
+// ── Zuletzt gelöscht, Zuordnung, Statistik ───────────────────────────────
+
+export interface TrashedProject {
+  id: string;
+  name: string;
+  deletedAt: string;
+  /** Ab dann wird endgültig gelöscht */
+  purgeAt: string;
+  fileCount: number;
+  versionCount: number;
+  /** Nur aus der Bibliothek entfernt, der Ordner liegt noch dort */
+  folderKept: boolean;
+  /** Absoluter Pfad – nur über `thumbnailUrl()` verwenden */
+  thumbnailPath: string | null;
+}
+
+export interface ProjectRefDto {
+  projectId: string;
+  name: string;
+}
+
+export interface StatRow {
+  /** JJJJ-MM */
+  month: string;
+  /** „PLA“, „PETG, PLA“ oder leer */
+  filament: string;
+  printer: string;
+  files: number;
+  weightG: number;
+  printTimeS: number;
+}
+
+export interface Statistics {
+  projects: number;
+  files: number;
+  versions: number;
+  rows: StatRow[];
 }

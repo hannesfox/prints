@@ -17,7 +17,7 @@ const base = {
 
 describe("smartAlbum", () => {
   it("liest tolerant und normalisiert", () => {
-    const q = parseAlbumQuery({ text: " benchy ", tags: ["b", "a", "a", 3], kinds: ["stl", "obj"], datePreset: "x", sort: 1 });
+    const q = parseAlbumQuery({ text: " benchy ", tags: ["b", "a", "a", 3], kinds: ["stl", "zip"], datePreset: "x", sort: 1 });
     expect(q.text).toBe("benchy");
     expect(q.tags).toEqual(["a", "b"]);
     expect(q.kinds).toEqual(["stl"]);

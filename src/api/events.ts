@@ -1,7 +1,7 @@
 // Typisierte Event-Listener (Backend → Frontend).
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import type { BackupProgress, ImportProgress, ImportReport, ThumbnailEvent } from "./types";
+import type { AppError, BackupProgress, BackupReport, ImportProgress, ImportReport, ThumbnailEvent } from "./types";
 
 export interface LibraryChangedPayload {
   projectIds: string[];
@@ -26,6 +26,8 @@ export interface NewVersionPayload {
   projectId: string;
   fileName: string;
   number: number;
+  /** Gesetzt, wenn die Datei nur über ihren Namen zugeordnet wurde */
+  matchedVersionId: string | null;
 }
 
 export interface NewProjectPayload {
@@ -51,6 +53,13 @@ export const onThumbnailNeeded = (handler: (p: ThumbnailEvent) => void): Promise
 
 export const onBackupProgress = (handler: (p: BackupProgress) => void): Promise<UnlistenFn> =>
   listen<BackupProgress>("backup://progress", (e) => handler(e.payload));
+
+/** Nur automatische Sicherungen; von Hand gestartete melden sich über ihren Aufruf. */
+export const onBackupFinished = (handler: (r: BackupReport) => void): Promise<UnlistenFn> =>
+  listen<BackupReport>("backup://finished", (e) => handler(e.payload));
+
+export const onBackupFailed = (handler: (e: AppError) => void): Promise<UnlistenFn> =>
+  listen<AppError>("backup://failed", (e) => handler(e.payload));
 
 /** Klick auf ein Projekt im Tray-Menü „Zuletzt hinzugefügt“. */
 export const onTrayOpenProject = (handler: (p: { projectId: string }) => void): Promise<UnlistenFn> =>

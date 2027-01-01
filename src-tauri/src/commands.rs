@@ -3,19 +3,21 @@
 
 use std::path::PathBuf;
 
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Manager, State};
 
 use crate::config::{self, Settings, SettingsPatch};
 use crate::error::AppError;
 use crate::library::albums::SmartAlbum;
 use crate::library::backup::BackupReport;
 use crate::library::detail::ProjectDetail;
-use crate::library::dropin::DropReport;
+use crate::library::dropin::{DropReport, DroppedProject};
 use crate::library::duplicates::DuplicateGroup;
 use crate::library::importer::ImportOptions;
 use crate::library::manage::{DeleteMode, IgnoredFolder};
 use crate::library::projects::{Page, ProjectQuery, ProjectSummary};
 use crate::library::rendered::ThumbnailJob;
+use crate::library::stats::Statistics;
+use crate::library::trash::TrashedProject;
 use crate::slicer::{RealFs, SlicerInfo};
 use crate::state::{AppState, ImportPreview, LibraryStatus};
 use crate::tasks;
@@ -263,7 +265,7 @@ pub async fn report_thumbnail_failed(app: AppHandle, version_id: String) -> Resu
     Ok(())
 }
 
-/// 3MF-Geometrie einer Version, im Backend gelesen (Binärformat, siehe
+/// 3MF- oder OBJ-Geometrie einer Version, im Backend gelesen (Binärformat, siehe
 /// `formats::threemf_mesh::encode`). Viel schneller als im Browser.
 #[tauri::command]
 pub async fn read_model_mesh(
@@ -271,10 +273,15 @@ pub async fn read_model_mesh(
     version_id: String,
 ) -> Result<tauri::ipc::Response, AppError> {
     let bytes = blocking(&app, move |s| {
-        let path = s.library()?.version_blob_path(&version_id)?;
+        let lib = s.library()?;
+        let path = lib.version_blob_path(&version_id)?;
         let started = std::time::Instant::now();
-        let mut meshes = crate::formats::threemf_mesh::extract(&path)
-            .map_err(|e| AppError::Internal(format!("3MF nicht lesbar: {e}")))?;
+        let meshes = match lib.version_kind(&version_id)?.as_str() {
+            "obj" => crate::formats::obj::extract(&path),
+            _ => crate::formats::threemf_mesh::extract(&path),
+        };
+        let mut meshes =
+            meshes.map_err(|e| AppError::Internal(format!("Modell nicht lesbar: {e}")))?;
         for m in &mut meshes {
             crate::formats::threemf_mesh::crease_normals(
                 m,
@@ -285,12 +292,37 @@ pub async fn read_model_mesh(
         tracing::debug!(
             ms = started.elapsed().as_millis() as u64,
             bytes = out.len(),
-            "3MF-Geometrie gelesen"
+            "Geometrie gelesen"
         );
         Ok(out)
     })
     .await?;
     Ok(tauri::ipc::Response::new(bytes))
+}
+
+/// Druckbahnen einer G-Code-Version: je Bahnstück sechs f32 (Little Endian),
+/// x, y, z für Anfang und Ende.
+#[tauri::command]
+pub async fn read_toolpath(
+    app: AppHandle,
+    version_id: String,
+) -> Result<tauri::ipc::Response, AppError> {
+    let bytes = blocking(&app, move |s| {
+        let path = s.library()?.version_blob_path(&version_id)?;
+        let lines = crate::formats::gcode::toolpath(&path)
+            .map_err(|e| AppError::Internal(format!("G-Code nicht lesbar: {e}")))?;
+        Ok(lines
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect::<Vec<u8>>())
+    })
+    .await?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+#[tauri::command]
+pub async fn get_statistics(app: AppHandle) -> Result<Statistics, AppError> {
+    blocking(&app, |s| Ok(s.library()?.statistics()?)).await
 }
 
 /// Fehlende Datei aus der Bibliothek entfernen (Verlauf bleibt erhalten).
@@ -583,20 +615,126 @@ pub async fn import_dropped(
 #[tauri::command]
 pub async fn create_backup(app: AppHandle, target_dir: PathBuf) -> Result<BackupReport, AppError> {
     let handle = app.clone();
-    let dir = target_dir.clone();
-    let report = blocking(&app, move |s| {
-        let mut last = std::time::Instant::now() - std::time::Duration::from_secs(1);
-        Ok(s.library()?.create_backup(&dir, |p| {
-            if p.done == p.total || last.elapsed() >= std::time::Duration::from_millis(150) {
-                last = std::time::Instant::now();
-                let _ = handle.emit(tasks::EVT_BACKUP_PROGRESS, p);
-            }
-        })?)
+    blocking(&app, move |s| {
+        tasks::run_backup(&handle, &*s.library()?, &target_dir, false)
+    })
+    .await
+}
+
+// ── Mehrere Bibliotheken ────────────────────────────────────────────────
+
+/// Anzeigename einer eingerichteten Bibliothek ändern.
+#[tauri::command]
+pub async fn rename_library(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: PathBuf,
+    name: String,
+) -> Result<Settings, AppError> {
+    let settings = state.rename_library(&path, &name)?;
+    config::save(&app, &settings)?;
+    Ok(settings)
+}
+
+/// Bibliothek aus der Liste nehmen (Ordner und Dateien bleiben unberührt).
+#[tauri::command]
+pub async fn forget_library(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: PathBuf,
+) -> Result<Settings, AppError> {
+    let settings = state.forget_library(&path)?;
+    config::save(&app, &settings)?;
+    Ok(settings)
+}
+
+// ── Zuletzt gelöscht ────────────────────────────────────────────────────
+
+#[tauri::command]
+pub async fn list_trash(app: AppHandle) -> Result<Vec<TrashedProject>, AppError> {
+    blocking(&app, |s| Ok(s.library()?.list_trash()?)).await
+}
+
+#[tauri::command]
+pub async fn restore_project(app: AppHandle, id: String) -> Result<(), AppError> {
+    let pid = id.clone();
+    blocking(&app, move |s| Ok(s.library()?.restore_project(&id)?)).await?;
+    tasks::emit_library_changed(&app, vec![pid]);
+    Ok(())
+}
+
+/// Endgültig löschen (nur Projekte aus „Zuletzt gelöscht“).
+#[tauri::command]
+pub async fn purge_project(app: AppHandle, id: String) -> Result<(), AppError> {
+    let pid = id.clone();
+    blocking(&app, move |s| Ok(s.library()?.purge_project(&id)?)).await?;
+    tasks::emit_library_changed(&app, vec![pid]);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn empty_trash(app: AppHandle) -> Result<u32, AppError> {
+    let result = blocking(&app, |s| Ok(s.library()?.empty_trash()?)).await;
+    // Auch nach einem Fehler mittendrin ist die Liste eine andere.
+    tasks::emit_library_changed(&app, Vec::new());
+    result
+}
+
+// ── Falsche Zuordnung, Titelbild ────────────────────────────────────────
+
+/// Neueste Version einer Datei herauslösen und als eigenes Projekt ablegen.
+#[tauri::command]
+pub async fn split_version(app: AppHandle, version_id: String) -> Result<DroppedProject, AppError> {
+    let project = blocking(&app, move |s| {
+        Ok(s.library()?.split_version(&version_id)?)
     })
     .await?;
-    let settings = app.state::<AppState>().record_backup(&target_dir)?;
-    config::save(&app, &settings)?;
-    Ok(report)
+    tasks::emit_library_changed(&app, Vec::new());
+    tasks::kick_analysis(&app);
+    Ok(project)
+}
+
+/// Titelbild: Vorschau einer Datei, `None` = automatisch.
+#[tauri::command]
+pub async fn set_cover_file(
+    app: AppHandle,
+    project_id: String,
+    file_id: Option<String>,
+) -> Result<(), AppError> {
+    let pid = project_id.clone();
+    blocking(&app, move |s| {
+        Ok(s.library()?
+            .set_cover_file(&project_id, file_id.as_deref())?)
+    })
+    .await?;
+    tasks::emit_library_changed(&app, vec![pid]);
+    Ok(())
+}
+
+/// Eigenes Foto als Titelbild. Binärer Request-Body, Projekt-ID im Header
+/// `x-project-id`.
+#[tauri::command]
+pub async fn set_cover_image(
+    app: AppHandle,
+    request: tauri::ipc::Request<'_>,
+) -> Result<(), AppError> {
+    let tauri::ipc::InvokeBody::Raw(image) = request.body() else {
+        return Err(AppError::Internal("Binärdaten erwartet".into()));
+    };
+    let image = image.clone();
+    let project_id = request
+        .headers()
+        .get("x-project-id")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string)
+        .ok_or_else(|| AppError::Internal("Header x-project-id fehlt".into()))?;
+    let pid = project_id.clone();
+    blocking(&app, move |s| {
+        Ok(s.library()?.set_cover_image(&project_id, &image)?)
+    })
+    .await?;
+    tasks::emit_library_changed(&app, vec![pid]);
+    Ok(())
 }
 
 /// Vom Frontend aufgelöste Oberflächensprache (`de`/`en`) – für das Tray-Menü.

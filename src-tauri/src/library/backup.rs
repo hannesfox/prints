@@ -93,6 +93,27 @@ fn backup_file_name(target_dir: &Path, library_name: &str, now: DateTime<Local>)
     }
 }
 
+/// Abgebrochene Sicherungen dieser Bibliothek (`.zip.part`, älter als ein Tag).
+fn remove_stale_parts(target: &Path, root: &Path) {
+    let name = root
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "Bibliothek".into());
+    let prefix = format!("Prints-Backup_{}_", super::naming::sanitize(&name));
+    for e in fs::read_dir(target).into_iter().flatten().flatten() {
+        let file = e.file_name().to_string_lossy().into_owned();
+        let old = e
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|m| m.elapsed().ok())
+            .is_some_and(|a| a.as_secs() > 24 * 60 * 60);
+        if old && file.starts_with(&prefix) && file.ends_with(".zip.part") {
+            let _ = fs::remove_file(e.path());
+        }
+    }
+}
+
 impl LibraryService {
     pub fn backup_running(&self) -> bool {
         self.backup_running.load(Ordering::SeqCst)
@@ -121,6 +142,8 @@ impl LibraryService {
             return Err(LibraryError::BackupRunning);
         }
         let _running = RunningGuard(&self.backup_running);
+
+        remove_stale_parts(&target, self.root());
 
         // 1. Datenbank-Schnappschuss
         let tmp_dir = self

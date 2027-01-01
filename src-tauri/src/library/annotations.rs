@@ -34,9 +34,13 @@ pub fn normalize_tags(tags: &[String]) -> Vec<String> {
 
 impl LibraryService {
     fn ensure_project(&self, conn: &rusqlite::Connection, id: &str) -> Result<(), LibraryError> {
-        conn.query_row("SELECT 1 FROM projects WHERE id = ?1", [id], |_| Ok(()))
-            .optional()?
-            .ok_or_else(|| LibraryError::ProjectNotFound(id.to_string()))
+        conn.query_row(
+            "SELECT 1 FROM projects WHERE id = ?1 AND deleted_at IS NULL",
+            [id],
+            |_| Ok(()),
+        )
+        .optional()?
+        .ok_or_else(|| LibraryError::ProjectNotFound(id.to_string()))
     }
 
     pub fn set_favorite(&self, id: &str, favorite: bool) -> Result<(), LibraryError> {

@@ -6,6 +6,7 @@ pub mod albums;
 pub mod analysis;
 pub mod annotations;
 pub mod backup;
+pub mod cover;
 pub mod detail;
 pub mod dropin;
 pub mod duplicates;
@@ -15,6 +16,9 @@ pub mod naming;
 pub mod organizer;
 pub mod projects;
 pub mod rendered;
+pub mod split;
+pub mod stats;
+pub mod trash;
 
 #[cfg(windows)]
 mod hide_windows;
@@ -82,6 +86,16 @@ pub enum LibraryError {
     FileStillPresent(String),
     #[error("Das Vorschaubild ist kein gültiges PNG.")]
     InvalidThumbnail,
+    #[error("Das Titelbild muss ein PNG- oder JPEG-Bild bis 8 MB sein.")]
+    InvalidCover,
+    #[error(
+        "Nur die neueste Version einer Datei mit Verlauf lässt sich als eigenes Projekt ablegen."
+    )]
+    CannotSplit,
+    #[error("Der Ordner „{0}“ überschneidet sich mit einer anderen Bibliothek.")]
+    NestedLibrary(PathBuf),
+    #[error("Die gerade geöffnete Bibliothek kann nicht aus der Liste entfernt werden.")]
+    LibraryActive,
     #[error("Bitte einen Namen eingeben.")]
     InvalidName,
     #[error("Verschieben in den Papierkorb fehlgeschlagen: {0}")]
@@ -135,6 +149,14 @@ impl LibraryLayout {
     }
     pub fn thumbnails_dir(&self) -> PathBuf {
         self.internal_dir().join("thumbnails")
+    }
+    /// Eigene Titelbilder
+    pub fn covers_dir(&self) -> PathBuf {
+        self.internal_dir().join("covers")
+    }
+    /// „Zuletzt gelöscht“: beiseitegelegte Projektordner
+    pub fn trash_dir(&self) -> PathBuf {
+        self.internal_dir().join("trash")
     }
     pub fn tmp_dir(&self) -> PathBuf {
         self.internal_dir().join("tmp")
@@ -192,6 +214,8 @@ impl LibraryService {
             layout.internal_dir(),
             layout.objects_dir(),
             layout.thumbnails_dir(),
+            layout.covers_dir(),
+            layout.trash_dir(),
             layout.tmp_dir(),
         ] {
             fs::create_dir_all(&dir).map_err(io_err(&dir))?;
@@ -464,6 +488,10 @@ fn check_stored_paths(db: &Database) -> Result<(), LibraryError> {
     };
     check(
         "SELECT folder_name FROM projects",
+        naming::is_safe_component,
+    )?;
+    check(
+        "SELECT deleted_folder FROM projects WHERE deleted_folder IS NOT NULL",
         naming::is_safe_component,
     )?;
     check(

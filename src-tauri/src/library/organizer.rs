@@ -278,7 +278,7 @@ pub(crate) fn fingerprint(path: &Path) -> Option<(i64, Option<i64>)> {
     Some((i64::try_from(meta.len()).unwrap_or(i64::MAX), mtime))
 }
 
-fn store_fingerprint(
+pub(crate) fn store_fingerprint(
     conn: &rusqlite::Connection,
     file_id: &str,
     path: &Path,

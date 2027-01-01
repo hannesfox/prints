@@ -36,6 +36,11 @@ export function useSetLibraryPath() {
       path: string;
       createIfMissing?: boolean;
     }) => api.setLibraryPath(path, createIfMissing),
-    onSuccess: () => qc.invalidateQueries(),
+    onSuccess: async () => {
+      // Daten der bisherigen Bibliothek nicht weiter anzeigen.
+      const keep: string[] = [queryKeys.settings[0], queryKeys.libraryStatus[0]];
+      await Promise.all(keep.map((k) => qc.invalidateQueries({ queryKey: [k] })));
+      await qc.resetQueries({ predicate: (q) => !keep.includes(String(q.queryKey[0])) });
+    },
   });
 }

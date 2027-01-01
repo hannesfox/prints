@@ -35,7 +35,7 @@ pub enum DateField {
 pub struct ProjectQuery {
     pub sort: ProjectSort,
     pub favorites_only: bool,
-    /// Leer = alle Dateitypen; sonst `3mf` / `stl` / `step`.
+    /// Leer = alle Dateitypen; sonst `3mf` / `stl` / `step` / `obj` / `gcode`.
     pub kinds: Vec<String>,
     /// Freitext (FTS5, Präfixsuche über Name, Dateinamen, Tags, Notizen)
     pub text: String,
@@ -117,10 +117,11 @@ impl LibraryService {
         )?;
 
         let sql = format!(
-            "SELECT q.*, t.path,
+            "SELECT q.id, q.name, q.folder_name, q.created_at, q.updated_at, q.favorite,
+               q.kinds, q.file_count, q.version_count, q.cover, t.path,
                COALESCE((SELECT v.analyzed = 0 OR (t.path IS NULL AND v.thumbnail_failed = 0) FROM versions v WHERE v.id = q.cover), 0),
                (SELECT f.kind FROM versions v JOIN files f ON f.id = v.file_id WHERE v.id = q.cover),
-               (SELECT v.size FROM versions v WHERE v.id = q.cover) FROM (
+               (SELECT v.size FROM versions v WHERE v.id = q.cover), q.cover_image FROM (
                SELECT p.id, p.name, p.folder_name, p.created_at, p.updated_at, p.favorite,
                  (SELECT group_concat(DISTINCT f.kind) FROM files f
                     WHERE f.project_id = p.id AND f.deleted_at IS NULL) AS kinds,
@@ -133,7 +134,8 @@ impl LibraryService {
                     ORDER BY (f.id = p.cover_file_id) DESC,
                       EXISTS (SELECT 1 FROM thumbnails t WHERE t.version_id = f.head_version_id) DESC,
                       (f.kind = '3mf') DESC, f.file_name COLLATE NOCASE
-                    LIMIT 1) AS cover
+                    LIMIT 1) AS cover,
+                 p.cover_image
                FROM projects p {where_sql}
                ORDER BY {order} LIMIT ? OFFSET ?
              ) q LEFT JOIN thumbnails t ON t.version_id = q.cover"
@@ -142,6 +144,7 @@ impl LibraryService {
         args.push(Value::Integer(offset as i64));
 
         let thumbs = self.layout.thumbnails_dir();
+        let covers = self.layout.covers_dir();
         let mut stmt = conn.prepare(&sql)?;
         let rows = stmt.query_map(rusqlite::params_from_iter(args.iter()), |r| {
             let kinds: Option<String> = r.get(6)?;
@@ -150,6 +153,7 @@ impl LibraryService {
                 .unwrap_or_default();
             kinds.sort();
             let thumb: Option<String> = r.get(10)?;
+            let photo: Option<String> = r.get(14)?;
             Ok(ProjectSummary {
                 id: r.get(0)?,
                 name: r.get(1)?,
@@ -161,8 +165,11 @@ impl LibraryService {
                 file_count: r.get::<_, i64>(7)? as u32,
                 version_count: r.get::<_, Option<i64>>(8)?.unwrap_or(0) as u32,
                 cover_version_id: r.get(9)?,
-                thumbnail_path: thumb.map(|t| thumbs.join(t).to_string_lossy().into_owned()),
-                thumbnail_pending: r.get::<_, i64>(11)? != 0,
+                thumbnail_pending: photo.is_none() && r.get::<_, i64>(11)? != 0,
+                thumbnail_path: photo
+                    .map(|p| covers.join(p))
+                    .or_else(|| thumb.map(|t| thumbs.join(t)))
+                    .map(|p| p.to_string_lossy().into_owned()),
                 cover_kind: r.get(12)?,
                 cover_size: r.get::<_, Option<i64>>(13)?.map(|v| v as u64),
             })
@@ -190,7 +197,8 @@ impl LibraryService {
     pub fn recent_projects(&self, limit: usize) -> Result<Vec<RecentProject>, LibraryError> {
         let conn = self.db.conn()?;
         let mut stmt = conn.prepare(
-            "SELECT id, name, created_at FROM projects ORDER BY created_at DESC, name LIMIT ?1",
+            "SELECT id, name, created_at FROM projects WHERE deleted_at IS NULL
+             ORDER BY created_at DESC, name LIMIT ?1",
         )?;
         let rows = stmt.query_map([limit as i64], |r| {
             Ok(RecentProject {

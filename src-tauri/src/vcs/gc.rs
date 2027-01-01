@@ -58,7 +58,7 @@ pub fn apply_retention(db: &Database, file_id: &str, keep: u32) -> Result<u32, V
     Ok(removed)
 }
 
-fn delete_version(
+pub(crate) fn delete_version(
     tx: &Connection,
     id: &str,
     parent: Option<&str>,

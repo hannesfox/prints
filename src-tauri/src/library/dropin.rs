@@ -155,7 +155,7 @@ impl LibraryService {
             if item.files.is_empty() {
                 report.skipped.push(DropIssue {
                     name,
-                    message: "keine 3MF-, STL- oder STEP-Datei".into(),
+                    message: "kein unterstützter Dateityp".into(),
                 });
                 continue;
             }
@@ -189,7 +189,7 @@ impl LibraryService {
             .db
             .conn()?
             .query_row(
-                "SELECT folder_name FROM projects WHERE id = ?1",
+                "SELECT folder_name FROM projects WHERE id = ?1 AND deleted_at IS NULL",
                 [id],
                 |r| r.get(0),
             )

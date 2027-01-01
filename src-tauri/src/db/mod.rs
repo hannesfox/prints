@@ -15,6 +15,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0004_thumbnail_render.sql"),
     include_str!("migrations/0005_ignored_folders.sql"),
     include_str!("migrations/0006_smart_albums.sql"),
+    include_str!("migrations/0007_trash_cover.sql"),
 ];
 
 /// Schema-Version nach Anwendung aller Migrationen.

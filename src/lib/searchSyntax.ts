@@ -18,7 +18,16 @@ export interface ParsedSearch {
   favorites: boolean;
 }
 
-const KIND: Record<string, FileKind> = { "3mf": "3mf", stl: "stl", step: "step", stp: "step" };
+const KIND: Record<string, FileKind> = {
+  "3mf": "3mf",
+  stl: "stl",
+  step: "step",
+  stp: "step",
+  obj: "obj",
+  gcode: "gcode",
+  "g-code": "gcode",
+  bgcode: "gcode",
+};
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Zerlegt die Eingabe in Wörter; "…" hält Leerzeichen zusammen (auch nach „tag:“). */

@@ -1,5 +1,5 @@
-//! Projekte verwalten: umbenennen, löschen (Papierkorb oder nur aus der
-//! Bibliothek), ignorierte Ordner, Arbeitskopie aus der Prüfung übernehmen.
+//! Projekte verwalten: umbenennen, ignorierte Ordner, Arbeitskopie aus der
+//! Prüfung übernehmen. Löschen siehe `trash`.
 
 use std::collections::HashSet;
 use std::fs;
@@ -18,7 +18,7 @@ use crate::vcs::{gc, CommitOutcome, VersionSource};
 pub enum DeleteMode {
     /// Ordner bleibt auf der Festplatte und wird künftig ignoriert.
     LibraryOnly,
-    /// Ordner in den Papierkorb des Systems.
+    /// Ordner wird beiseitegelegt und nach Ablauf der Frist entsorgt (siehe `trash`).
     MoveToTrash,
 }
 
@@ -91,7 +91,7 @@ impl LibraryService {
             .db
             .conn()?
             .query_row(
-                "SELECT folder_name FROM projects WHERE id = ?1",
+                "SELECT folder_name FROM projects WHERE id = ?1 AND deleted_at IS NULL",
                 [id],
                 |r| r.get(0),
             )
@@ -138,7 +138,7 @@ impl LibraryService {
     }
 
     /// Alle Dateien eines Ordnerbaums (alter + neuer Ort) kurz unterdrücken.
-    fn suppress_tree(&self, old: &Path, new: &Path) {
+    pub(super) fn suppress_tree(&self, old: &Path, new: &Path) {
         self.suppress.register(old, None);
         self.suppress.register(new, None);
         for e in WalkDir::new(old).into_iter().filter_map(Result::ok) {
@@ -147,65 +147,6 @@ impl LibraryService {
                 self.suppress.register(&new.join(rel), None);
             }
         }
-    }
-
-    /// Entfernt ein Projekt aus der Bibliothek. Der Verlauf wird gelöscht; die
-    /// Blobs bleiben bis zum nächsten Aufräumen (`run_gc`) erhalten.
-    pub fn delete_project(&self, id: &str, mode: DeleteMode) -> Result<(), LibraryError> {
-        let _op = self.begin_operation()?;
-        let _guard = self.write_lock()?;
-        let folder: String = self
-            .db
-            .conn()?
-            .query_row(
-                "SELECT folder_name FROM projects WHERE id = ?1",
-                [id],
-                |r| r.get(0),
-            )
-            .optional()?
-            .ok_or_else(|| LibraryError::ProjectNotFound(id.into()))?;
-        let path = self.safe_project_dir(&folder)?;
-
-        if mode == DeleteMode::MoveToTrash && path.exists() {
-            self.suppress_tree(&path, &path);
-            trash::delete(&path).map_err(|e| LibraryError::Trash(e.to_string()))?;
-        }
-
-        let conn = self.db.conn()?;
-        let tx = conn.unchecked_transaction()?;
-        tx.execute(
-            "UPDATE blobs SET refcount = refcount - (
-                 SELECT COUNT(*) FROM versions v JOIN files f ON f.id = v.file_id
-                 WHERE f.project_id = ?1 AND v.blob_hash = blobs.hash)
-             WHERE hash IN (SELECT v.blob_hash FROM versions v JOIN files f ON f.id = v.file_id
-                            WHERE f.project_id = ?1)",
-            [id],
-        )?;
-        // Erst die Kopfzeiger lösen, dann Versionen (Parent-Verweise) und Projekt.
-        tx.execute(
-            "UPDATE files SET head_version_id = NULL WHERE project_id = ?1",
-            [id],
-        )?;
-        tx.execute(
-            "UPDATE versions SET parent_id = NULL, restored_from = NULL
-             WHERE file_id IN (SELECT id FROM files WHERE project_id = ?1)",
-            [id],
-        )?;
-        tx.execute("DELETE FROM search_index WHERE project_id = ?1", [id])?;
-        tx.execute("DELETE FROM projects WHERE id = ?1", [id])?;
-        tx.execute(
-            "DELETE FROM tags WHERE id NOT IN (SELECT tag_id FROM project_tags)",
-            [],
-        )?;
-        if mode == DeleteMode::LibraryOnly && path.exists() {
-            tx.execute(
-                "INSERT OR REPLACE INTO ignored_folders (folder_name, ignored_at) VALUES (?1, ?2)",
-                params![folder, crate::vcs::now_iso()],
-            )?;
-        }
-        tx.commit()?;
-        tracing::info!(%folder, ?mode, "Projekt entfernt");
-        Ok(())
     }
 
     pub fn list_ignored_folders(&self) -> Result<Vec<IgnoredFolder>, LibraryError> {
@@ -222,8 +163,12 @@ impl LibraryService {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    /// Ordner wieder aufnehmen (beim nächsten Einlesen importiert).
+    /// Ordner wieder aufnehmen. Liegt das Projekt noch in „Zuletzt gelöscht“,
+    /// kommt es samt Verlauf zurück, sonst importiert ihn das nächste Einlesen.
     pub fn unignore_folder(&self, folder: &str) -> Result<(), LibraryError> {
+        if let Some(id) = self.trashed_by_folder(folder)? {
+            self.restore_project(&id)?;
+        }
         self.db.conn()?.execute(
             "DELETE FROM ignored_folders WHERE folder_name = ?1",
             [folder],
@@ -344,16 +289,13 @@ mod tests {
         lib.delete_project(&pid, DeleteMode::LibraryOnly).unwrap();
         assert!(dir.path().join("Benchy_2026-12-10/Benchy.stl").is_file());
         assert_eq!(lib.project_count().unwrap(), 1);
-        let conn = lib.db().conn().unwrap();
-        let refcount: i64 = conn
-            .query_row("SELECT refcount FROM blobs", [], |r| r.get(0))
-            .unwrap();
-        assert_eq!(refcount, 1, "Blob gehört noch der Kopie");
-        let tags: i64 = conn
-            .query_row("SELECT COUNT(*) FROM tags", [], |r| r.get(0))
-            .unwrap();
-        assert_eq!(tags, 0);
-        drop(conn);
+        let refcount = || -> i64 {
+            let conn = lib.db().conn().unwrap();
+            conn.query_row("SELECT refcount FROM blobs", [], |r| r.get(0))
+                .unwrap()
+        };
+        assert_eq!(refcount(), 2, "Verlauf bleibt erhalten");
+        assert!(lib.list_tags().unwrap().is_empty());
         assert_eq!(lib.list_ignored_folders().unwrap().len(), 1);
 
         // Erneutes Einlesen übernimmt den ignorierten Ordner nicht.
@@ -369,6 +311,9 @@ mod tests {
         assert_eq!(report.imported, 0);
         assert_eq!(lib.project_count().unwrap(), 1);
 
+        // Endgültig gelöscht und wieder aufgenommen → frischer Import.
+        lib.purge_project(&pid).unwrap();
+        assert_eq!(refcount(), 1, "Blob gehört noch der Kopie");
         lib.unignore_folder("Benchy_2026-12-10").unwrap();
         let report = crate::library::importer::run_import(
             &lib,

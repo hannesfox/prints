@@ -1,5 +1,6 @@
 // Intelligente Alben: Schnappschuss von Suche + Filtern. Das Backend speichert
 // das Objekt unverändert; gelesen wird tolerant (alte/fremde Felder ignorieren).
+import { KIND_IDS } from "./kinds";
 import type { FileKind } from "@/api/types";
 import type { DatePreset } from "@/lib/dateRange";
 import type { SortChoice } from "@/store/search";
@@ -20,7 +21,6 @@ export interface AlbumQuery {
 
 const PRESETS: DatePreset[] = ["all", "today", "7d", "30d", "year", "custom"];
 const SORTS: SortChoice[] = ["auto", "createdDesc", "updatedDesc", "nameAsc", "printTimeDesc", "versionsDesc"];
-const KINDS: FileKind[] = ["3mf", "stl", "step"];
 
 const strings = (v: unknown): string[] =>
   Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string"))].sort() : [];
@@ -41,7 +41,7 @@ export function parseAlbumQuery(raw: Record<string, unknown>): AlbumQuery {
     customTo: str(raw.customTo),
     sort: oneOf(raw.sort, SORTS, "auto"),
     favorites: raw.favorites === true,
-    kinds: strings(raw.kinds).filter((k): k is FileKind => KINDS.includes(k as FileKind)),
+    kinds: strings(raw.kinds).filter((k): k is FileKind => KIND_IDS.includes(k as FileKind)),
   };
 }
 

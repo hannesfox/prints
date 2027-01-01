@@ -5,7 +5,9 @@ import { t } from "@/i18n";
 import { FileList } from "./FileList";
 import { MetaPanel } from "./MetaPanel";
 import { NotesEditor } from "./NotesEditor";
+import { CoverMenu } from "./CoverMenu";
 import { Section } from "./Section";
+import { useSplitVersion } from "@/hooks/useSplitVersion";
 import { TagEditor } from "./TagEditor";
 import { SlicerActions } from "./SlicerActions";
 import { VersionActions } from "./VersionActions";
@@ -28,10 +30,11 @@ interface Props {
 export function DetailPanel(props: Props) {
   const { projectId, files, file, versions, shown, tags, notes, onRestore, onExport, onLabel, onOpenVersion } = props;
   const { compareIds, selectFile, selectVersion, toggleCompare, setComparing } = useDetailStore();
+  const split = useSplitVersion();
   return (
     <aside className="w-[340px] shrink-0 overflow-y-auto border-l bg-sidebar/40">
       <SlicerActions projectId={projectId} file={file} />
-      <Section title={t.detail.files}>
+      <Section title={t.detail.files} action={<CoverMenu projectId={projectId} file={file} />}>
         <FileList files={files} selectedId={file?.id ?? null} onSelect={selectFile} />
       </Section>
       {file && (
@@ -61,6 +64,7 @@ export function DetailPanel(props: Props) {
                 onExport={onExport}
                 onLabel={onLabel}
                 onOpenInSlicer={onOpenVersion}
+                onSplit={(v) => split.mutate(v.id)}
               />}
           />
         </Section>

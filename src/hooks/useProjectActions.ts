@@ -8,7 +8,7 @@ import { useDetailStore } from "@/store/detail";
 import { t } from "@/i18n";
 import { queryKeys } from "./useSettings";
 
-const LIBRARY_KEYS = ["projects", "project", "facets", "libraryStatus", "versions", "storage", "ignored"];
+const LIBRARY_KEYS = ["projects", "project", "facets", "libraryStatus", "versions", "storage", "ignored", "trash", "statistics"];
 
 function useInvalidateLibrary() {
   const qc = useQueryClient();

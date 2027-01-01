@@ -3,14 +3,17 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { useCreateBackup } from "@/hooks/useBackup";
 import { pickFolder } from "@/hooks/usePickFolder";
-import { useSettings } from "@/hooks/useSettings";
+import { useLibraryStatus, useSettings } from "@/hooks/useSettings";
 import { formatVersionDate } from "@/lib/format";
 import { useBackupStore } from "@/store/backup";
 import { t } from "@/i18n";
+import { AutoBackupSettings } from "./AutoBackupSettings";
 
 /** Ganze Bibliothek als ZIP in einen frei wählbaren Ordner sichern. */
 export function BackupSettings() {
   const { data: settings } = useSettings();
+  const { data: status } = useLibraryStatus();
+  const lastAt = status?.libraryId ? settings?.libraryBackups[status.libraryId]?.lastAt : null;
   const backup = useCreateBackup();
   const { running, percent } = useBackupStore();
 
@@ -36,9 +39,10 @@ export function BackupSettings() {
         </div>
       ) : (
         <p className="text-xs text-muted-foreground">
-          {settings?.lastBackupAt ? t.backup.last(formatVersionDate(settings.lastBackupAt)) : t.backup.never}
+          {lastAt ? t.backup.last(formatVersionDate(lastAt)) : t.backup.never}
         </p>
       )}
+      <AutoBackupSettings />
       <p className="text-xs text-muted-foreground">{t.backup.restoreHint}</p>
     </div>
   );

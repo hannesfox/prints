@@ -44,6 +44,8 @@ pub enum WatchOutcome {
         project_id: String,
         file_name: String,
         number: u32,
+        /// Fall A: Versions-ID, wenn nur der Dateiname zugeordnet hat
+        matched_version_id: Option<String>,
     },
     /// Fall C
     NewFile {
@@ -302,6 +304,7 @@ impl Processor {
                         project_id,
                         file_name: file.file_name.clone(),
                         number: res.version().number,
+                        matched_version_id: None,
                     });
                 }
             } else {
@@ -341,6 +344,7 @@ impl Processor {
                         project_id: file.project_id.clone(),
                         file_name: file.file_name.clone(),
                         number: res.version().number,
+                        matched_version_id: Some(res.version().id.clone()),
                     }
                 } else {
                     WatchOutcome::Changed {

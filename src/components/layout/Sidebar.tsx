@@ -1,17 +1,18 @@
 import type { ReactNode } from "react";
-import { Clock, Copy, Heart, LayoutGrid, Moon, PanelLeftClose, Settings, Sun } from "lucide-react";
+import { ChartColumn, Clock, Copy, Heart, LayoutGrid, Moon, PanelLeftClose, Settings, Sun, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useResolvedTheme } from "@/hooks/useTheme";
 import { useUpdateSettings } from "@/hooks/useSettings";
 import { isMac } from "@/lib/platform";
 import { cn } from "@/lib/utils";
-import type { FileKind } from "@/api/types";
-import { type LibraryFilter, useUiStore } from "@/store/ui";
+import { KINDS } from "@/lib/kinds";
+import { type LibraryFilter, type MainView, useUiStore } from "@/store/ui";
 import { useSearchStore } from "@/store/search";
 import { t } from "@/i18n";
 import { SidebarAlbums } from "@/components/albums/SidebarAlbums";
 import { useActiveAlbum } from "@/hooks/useSmartAlbums";
+import { LibrarySwitcher } from "./LibrarySwitcher";
 import { SectionTitle } from "./SectionTitle";
 import { SidebarTags } from "./SidebarTags";
 
@@ -21,10 +22,10 @@ const NAV: { id: LibraryFilter; label: string; icon: ReactNode }[] = [
   { id: "recent", label: t.sidebar.recent, icon: <Clock /> },
 ];
 
-const FILE_TYPES: { id: FileKind; label: string }[] = [
-  { id: "3mf", label: "3MF" },
-  { id: "stl", label: "STL" },
-  { id: "step", label: "STEP" },
+const VIEWS: { id: MainView; label: string; icon: ReactNode }[] = [
+  { id: "duplicates", label: t.sidebar.duplicates, icon: <Copy /> },
+  { id: "statistics", label: t.stats.title, icon: <ChartColumn /> },
+  { id: "trash", label: t.trash.title, icon: <Trash2 /> },
 ];
 
 export function Sidebar() {
@@ -54,6 +55,7 @@ export function Sidebar() {
         </Tooltip>
       </div>
 
+      <LibrarySwitcher />
       <nav className="flex-1 overflow-y-auto px-2" aria-label={t.sidebar.library}>
         <SectionTitle>{t.sidebar.library}</SectionTitle>
         {NAV.map((item) => {
@@ -78,21 +80,24 @@ export function Sidebar() {
             </button>
           );
         })}
-        <button
-          type="button"
-          onClick={() => setView("duplicates")}
-          aria-current={view === "duplicates" ? "page" : undefined}
-          className={navItemClass(view === "duplicates")}
-        >
-          <Copy />
-          {t.sidebar.duplicates}
-        </button>
+        {VIEWS.map((v) => (
+          <button
+            key={v.id}
+            type="button"
+            onClick={() => setView(v.id)}
+            aria-current={view === v.id ? "page" : undefined}
+            className={navItemClass(view === v.id)}
+          >
+            {v.icon}
+            {v.label}
+          </button>
+        ))}
 
         <SidebarAlbums />
 
         <SectionTitle>{t.sidebar.fileTypes}</SectionTitle>
-        <div className="flex gap-1.5 px-2">
-          {FILE_TYPES.map((type) => {
+        <div className="flex flex-wrap gap-1.5 px-2">
+          {KINDS.map((type) => {
             const on = kinds.includes(type.id);
             return (
               <button

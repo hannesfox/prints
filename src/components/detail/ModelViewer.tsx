@@ -46,7 +46,7 @@ function Viewer({ versionId, kind, link, toolbar = true }: Props) {
     }
   }, [model, plate]);
 
-  if (error) return <Notice icon={<TriangleAlert className="size-8 text-destructive" />} text={t.viewer.error} />;
+  if (error) return <Notice icon={<TriangleAlert className="size-8 text-destructive" />} text={kind === "gcode" ? t.gcode.noPaths : t.viewer.error} />;
   if (isLoading || !model || !shownModel) {
     return (
       <div role="status" className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
@@ -76,7 +76,7 @@ function Viewer({ versionId, kind, link, toolbar = true }: Props) {
               setNonce((n) => n + 1);
             }}
             wireframe={wireframe}
-            onWireframe={setWireframe}
+            onWireframe={kind === "gcode" ? undefined : setWireframe}
           />
         </div>
       )}

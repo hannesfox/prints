@@ -27,6 +27,9 @@ import type {
   DuplicateGroup,
   DropReport,
   BackupReport,
+  ProjectRefDto,
+  Statistics,
+  TrashedProject,
 } from "./types";
 
 export const getSettings = () => invoke<Settings>("get_settings");
@@ -43,6 +46,12 @@ export const previewLibrary = (path: string) =>
 
 export const getLibraryStatus = () =>
   invoke<LibraryStatus>("get_library_status");
+
+/** Anzeigename einer Bibliothek in der Liste ändern. */
+export const renameLibrary = (path: string, name: string) => invoke<Settings>("rename_library", { path, name });
+
+/** Nur aus der Liste nehmen; Ordner und Verlauf bleiben unverändert. */
+export const forgetLibrary = (path: string) => invoke<Settings>("forget_library", { path });
 
 // ── Import ────────────────────────────────────────────────────────────────
 
@@ -96,8 +105,11 @@ export const getVersionMeta = (versionId: string) => invoke<VersionMeta>("get_ve
 /** Rohdaten einer Version (binär, kein JSON). */
 export const readModelBytes = (versionId: string) => invoke<ArrayBuffer>("read_model_bytes", { versionId });
 
-/** 3MF-Geometrie, im Backend gelesen (Binärformat, siehe `three/meshPayload.ts`). */
+/** 3MF- oder OBJ-Geometrie, im Backend gelesen (Binärformat, siehe `three/meshPayload.ts`). */
 export const readModelMesh = (versionId: string) => invoke<ArrayBuffer>("read_model_mesh", { versionId });
+
+/** Druckbahnen einer G-Code-Version: je Bahnstück sechs f32 (Anfang und Ende). */
+export const readToolpath = (versionId: string) => invoke<ArrayBuffer>("read_toolpath", { versionId });
 
 // ── Projekte verwalten ────────────────────────────────────────────────────
 
@@ -113,6 +125,30 @@ export const unignoreFolder = (folder: string) => invoke<void>("unignore_folder"
 export const adoptWorkingCopy = (fileId: string) => invoke<void>("adopt_working_copy", { fileId });
 
 export const openLogs = () => invoke<void>("open_logs");
+
+// ── Zuletzt gelöscht, Zuordnung, Titelbild ────────────────────────────────
+
+export const listTrash = () => invoke<TrashedProject[]>("list_trash");
+
+export const restoreProject = (id: string) => invoke<void>("restore_project", { id });
+
+/** Endgültig, samt Verlauf. */
+export const purgeProject = (id: string) => invoke<void>("purge_project", { id });
+
+export const emptyTrash = () => invoke<number>("empty_trash");
+
+/** Falsch zugeordnete neueste Version in ein eigenes Projekt verschieben. */
+export const splitVersion = (versionId: string) => invoke<ProjectRefDto>("split_version", { versionId });
+
+/** `null` = automatisches Titelbild */
+export const setCoverFile = (projectId: string, fileId: string | null) =>
+  invoke<void>("set_cover_file", { projectId, fileId });
+
+/** PNG oder JPEG als Binär-Body, Projekt-ID im Header. */
+export const setCoverImage = (projectId: string, image: Uint8Array) =>
+  invoke<void>("set_cover_image", image, { headers: { "x-project-id": projectId } });
+
+export const getStatistics = () => invoke<Statistics>("get_statistics");
 
 // ── Gerenderte Vorschaubilder ─────────────────────────────────────────────
 

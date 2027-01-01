@@ -15,6 +15,8 @@ import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { ProjectDialogs } from "@/components/library/actions/ProjectDialogs";
 import { useLibraryStatus } from "@/hooks/useSettings";
 import { DuplicatesView } from "@/components/duplicates/DuplicatesView";
+import { StatisticsView } from "@/components/stats/StatisticsView";
+import { TrashView } from "@/components/trash/TrashView";
 import { DropOverlay } from "@/components/library/DropOverlay";
 import { useFileDrop } from "@/hooks/useFileDrop";
 import { useActiveAlbum } from "@/hooks/useSmartAlbums";
@@ -37,6 +39,12 @@ const FILTER_TITLES = {
   recent: t.sidebar.recent,
 } as const;
 
+const VIEW_TITLES = {
+  duplicates: t.duplicates.title,
+  statistics: t.stats.title,
+  trash: t.trash.title,
+} as const;
+
 export function AppShell() {
   const { sidebarCollapsed, toggleSidebar, filter, view } = useUiStore();
   const { data: status } = useLibraryStatus();
@@ -48,14 +56,18 @@ export function AppShell() {
 
   const libraryOpen = !!status && !status.error && !!status.libraryId;
   const dragging = useFileDrop(libraryOpen);
-  const showDuplicates = view === "duplicates";
+  const inLibrary = view === "library";
   const hasProjects = libraryOpen && status.projectCount > 0;
-  const title = showDuplicates ? t.duplicates.title : (activeAlbum?.name ?? FILTER_TITLES[filter]);
+  const title = view === "library" ? (activeAlbum?.name ?? FILTER_TITLES[filter]) : VIEW_TITLES[view];
   let content = null;
   if (status?.error || (status && !status.libraryId)) {
     content = <LibraryOpenError message={status.error ?? t.library.openError} />;
-  } else if (showDuplicates) {
+  } else if (view === "duplicates") {
     content = <DuplicatesView />;
+  } else if (view === "statistics") {
+    content = <StatisticsView />;
+  } else if (view === "trash") {
+    content = <TrashView />;
   } else if (status && status.projectCount > 0) {
     content = <LibraryGrid />;
   } else if (status) {
@@ -81,7 +93,7 @@ export function AppShell() {
           <h1 data-tauri-drag-region className="shrink-0 text-sm font-semibold">
             {title}
           </h1>
-          {hasProjects && !showDuplicates && (
+          {hasProjects && inLibrary && (
             <>
               <div data-tauri-drag-region className="flex flex-1 justify-center px-4">
                 <SearchBar />
@@ -94,7 +106,7 @@ export function AppShell() {
             </>
           )}
         </header>
-        {hasProjects && !showDuplicates && <FilterBar />}
+        {hasProjects && inLibrary && <FilterBar />}
         <div className="min-h-0 flex-1 overflow-hidden">
           <ErrorBoundary
             area="Bibliothek"

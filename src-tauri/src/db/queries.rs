@@ -9,7 +9,11 @@ use crate::formats::FileKind;
 
 /// Anzahl der Projekte in der Bibliothek.
 pub fn count_projects(conn: &Connection) -> Result<u64, DbError> {
-    let n: i64 = conn.query_row("SELECT COUNT(*) FROM projects", [], |r| r.get(0))?;
+    let n: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM projects WHERE deleted_at IS NULL",
+        [],
+        |r| r.get(0),
+    )?;
     Ok(u64::try_from(n).unwrap_or(0))
 }
 
@@ -68,7 +72,7 @@ pub fn file_location(conn: &Connection, file_id: &str) -> Result<Option<FileLoca
         .query_row(
             "SELECT f.id, f.project_id, p.folder_name, f.file_name
              FROM files f JOIN projects p ON p.id = f.project_id
-             WHERE f.id = ?1",
+             WHERE f.id = ?1 AND p.deleted_at IS NULL",
             [file_id],
             |r| {
                 Ok(FileLocation {
@@ -82,9 +86,9 @@ pub fn file_location(conn: &Connection, file_id: &str) -> Result<Option<FileLoca
         .optional()?)
 }
 
-/// Alle Ordnernamen der Projekte.
+/// Alle Ordnernamen der Projekte (ohne gelöschte).
 pub fn project_folders(conn: &Connection) -> Result<Vec<(String, String)>, DbError> {
-    let mut stmt = conn.prepare("SELECT id, folder_name FROM projects")?;
+    let mut stmt = conn.prepare("SELECT id, folder_name FROM projects WHERE deleted_at IS NULL")?;
     let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
@@ -106,7 +110,8 @@ pub fn known_files(conn: &Connection) -> Result<Vec<KnownFile>, DbError> {
         "SELECT f.id, f.project_id, f.file_name, v.blob_hash, p.updated_at, f.seen_size, f.seen_mtime_ns
          FROM files f
          JOIN projects p ON p.id = f.project_id
-         LEFT JOIN versions v ON v.id = f.head_version_id",
+         LEFT JOIN versions v ON v.id = f.head_version_id
+         WHERE p.deleted_at IS NULL",
     )?;
     let rows = stmt.query_map([], |r| {
         Ok(KnownFile {

@@ -6,9 +6,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
+use chrono::{DateTime, Utc};
 use serde::Serialize;
 
-use crate::config::{Settings, SettingsPatch};
+use crate::config::{BackupMode, Settings, SettingsPatch};
 use crate::error::AppError;
 use crate::library::{importer, LibraryError, LibraryLayout, LibraryService};
 use crate::slicer::{self, CustomSlicer, Fs, SlicerInfo};
@@ -102,11 +103,87 @@ impl AppState {
         Ok(())
     }
 
-    /// Merkt Ordner und Zeitpunkt der letzten erfolgreichen Sicherung.
-    pub fn record_backup(&self, dir: &Path) -> Result<Settings, AppError> {
+    /// Merkt Ordner und Zeitpunkt der letzten erfolgreichen Sicherung. Bei
+    /// automatischen Sicherungen kommen die überzähligen ZIP-Dateien zurück,
+    /// die der Aufrufer löschen soll.
+    pub fn record_backup(
+        &self,
+        library_id: &str,
+        dir: &Path,
+        auto_file: Option<&Path>,
+    ) -> Result<(Settings, Vec<PathBuf>), AppError> {
         let mut s = self.settings.lock().map_err(|_| poisoned())?;
         s.backup_dir = Some(dir.to_path_buf());
-        s.last_backup_at = Some(crate::vcs::now_iso());
+        let keep = s.backup_keep as usize;
+        let entry = s.library_backups.entry(library_id.into()).or_default();
+        entry.last_at = Some(crate::vcs::now_iso());
+        let mut surplus = Vec::new();
+        if let Some(file) = auto_file {
+            entry.auto_files.push(file.to_path_buf());
+            if keep > 0 && entry.auto_files.len() > keep {
+                let n = entry.auto_files.len() - keep;
+                surplus = entry.auto_files.drain(..n).collect();
+            }
+        }
+        Ok((s.clone(), surplus))
+    }
+
+    /// Ist jetzt eine automatische Sicherung der geöffneten Bibliothek fällig?
+    /// Liefert Bibliothek und Zielordner.
+    pub fn auto_backup_due(&self, now: DateTime<Utc>) -> Option<(Arc<LibraryService>, PathBuf)> {
+        let s = self.settings().ok()?;
+        if s.backup_mode != BackupMode::Auto || !s.onboarding_completed {
+            return None;
+        }
+        let dir = s.backup_dir.clone()?;
+        let lib = self.library().ok()?;
+        let last = s
+            .library_backups
+            .get(&lib.info().library_id)
+            .and_then(|b| b.last_at.as_deref())
+            .and_then(|t| DateTime::parse_from_rfc3339(t).ok());
+        let interval = chrono::Duration::days(i64::from(s.backup_interval_days.max(1)));
+        last.is_none_or(|t| now.signed_duration_since(t) >= interval)
+            .then_some((lib, dir))
+    }
+
+    // ── Mehrere Bibliotheken ─────────────────────────────────────────────
+
+    /// Zwei Bibliotheken dürfen nicht ineinander liegen, sonst würde die eine
+    /// die Projekte der anderen einsortieren.
+    fn check_not_nested(&self, path: &Path) -> Result<(), AppError> {
+        let canon = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+        let new = canon(path);
+        let nested = self.settings()?.libraries.iter().any(|l| {
+            let other = canon(&l.path);
+            other != new && (new.starts_with(&other) || other.starts_with(&new))
+        });
+        if nested {
+            return Err(LibraryError::NestedLibrary(path.to_path_buf()).into());
+        }
+        Ok(())
+    }
+
+    /// Anzeigename einer eingerichteten Bibliothek ändern.
+    pub fn rename_library(&self, path: &Path, name: &str) -> Result<Settings, AppError> {
+        let name: String = name.trim().chars().take(60).collect();
+        if name.is_empty() {
+            return Err(LibraryError::InvalidName.into());
+        }
+        let mut s = self.settings.lock().map_err(|_| poisoned())?;
+        if let Some(l) = s.libraries.iter_mut().find(|l| l.path == path) {
+            l.name = name;
+        }
+        Ok(s.clone())
+    }
+
+    /// Nimmt eine Bibliothek aus der Liste. Ordner und Dateien bleiben unberührt.
+    pub fn forget_library(&self, path: &Path) -> Result<Settings, AppError> {
+        let mut s = self.settings.lock().map_err(|_| poisoned())?;
+        if s.library_path.as_deref() == Some(path) {
+            return Err(LibraryError::LibraryActive.into());
+        }
+        s.libraries.retain(|l| l.path != path);
         Ok(s.clone())
     }
 
@@ -138,6 +215,16 @@ impl AppState {
                 (None, Some(e.to_string()))
             }
         };
+        // Bis 0.5.x gab es nur einen gemeinsamen Zeitpunkt der letzten Sicherung.
+        if let (Some(lib), Ok(mut s)) = (&lib, self.settings.lock()) {
+            if let Some(at) = s.last_backup_at.take() {
+                s.library_backups
+                    .entry(lib.info().library_id.clone())
+                    .or_default()
+                    .last_at
+                    .get_or_insert(at);
+            }
+        }
         if let Ok(mut slot) = self.library.write() {
             *slot = lib;
         }
@@ -278,11 +365,35 @@ impl AppState {
         Ok(ImportGuard(self.importing.clone()))
     }
 
+    fn wait_for_import(&self, max: Duration) -> Result<ImportGuard, AppError> {
+        let start = Instant::now();
+        loop {
+            match self.begin_import() {
+                Err(AppError::ImportRunning) if start.elapsed() < max => {
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                other => return other,
+            }
+        }
+    }
+
     pub fn settings(&self) -> Result<Settings, AppError> {
         Ok(self.settings.lock().map_err(|_| poisoned())?.clone())
     }
 
     pub fn update_settings(&self, patch: SettingsPatch) -> Result<Settings, AppError> {
+        if let Some(dir) = &patch.backup_dir {
+            let canon = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+            let dir = canon(dir);
+            if self
+                .settings()?
+                .libraries
+                .iter()
+                .any(|l| dir.starts_with(canon(&l.path)))
+            {
+                return Err(LibraryError::BackupInsideLibrary.into());
+            }
+        }
         let settings = {
             let mut s = self.settings.lock().map_err(|_| poisoned())?;
             s.apply(patch);
@@ -310,8 +421,9 @@ impl AppState {
         path: &Path,
         create_if_missing: bool,
     ) -> Result<(ImportPreview, Settings), AppError> {
-        // Alte Bibliothek nicht mehr überwachen.
-        self.set_watcher(None);
+        self.check_not_nested(path)?;
+        // Kein Wechsel mitten in einem Import; ein stiller Re-Scan ist schnell fertig.
+        let _import = self.wait_for_import(Duration::from_secs(5))?;
         if create_if_missing && !path.exists() {
             std::fs::create_dir_all(path).map_err(|source| LibraryError::Io {
                 path: path.to_path_buf(),
@@ -330,11 +442,14 @@ impl AppState {
             project_count: lib.project_count()?,
         };
 
+        // Erst jetzt, nach erfolgreichem Öffnen, die alte nicht mehr überwachen.
+        self.set_watcher(None);
         *self.library.write().map_err(|_| poisoned())? = Some(Arc::new(lib));
         *self.open_error.lock().map_err(|_| poisoned())? = None;
         let settings = {
             let mut s = self.settings.lock().map_err(|_| poisoned())?;
             s.library_path = Some(PathBuf::from(path));
+            s.remember_library(path);
             s.clone()
         };
         Ok((preview, settings))
@@ -423,7 +538,7 @@ mod tests {
                 default_slicers: Some(
                     [
                         ("stl".to_string(), info.id.clone()),
-                        ("gcode".to_string(), "x".into()),
+                        ("zip".to_string(), "x".into()),
                     ]
                     .into(),
                 ),
@@ -456,6 +571,96 @@ mod tests {
         assert!(state.take_analysis_request());
         state.request_analysis(); // kommt während der Arbeit
         assert!(state.finish_analysis(), "neu starten");
+    }
+
+    #[test]
+    fn several_libraries_switch_rename_and_forget() {
+        let dir = tempfile::tempdir().unwrap();
+        let (a, b) = (dir.path().join("Privat"), dir.path().join("Firma"));
+        for d in [&a, &b] {
+            fs::create_dir(d).unwrap();
+        }
+        let state = AppState::new(Settings::default());
+        state.set_library_path(&a, false).unwrap();
+        let id_a = state.status().unwrap().library_id;
+        let (_, s) = state.set_library_path(&b, false).unwrap();
+        assert_eq!(
+            s.libraries.iter().map(|l| &l.name).collect::<Vec<_>>(),
+            ["Privat", "Firma"]
+        );
+        assert_ne!(state.status().unwrap().library_id, id_a);
+
+        // Zurück: gleiche Bibliothek, kein doppelter Eintrag.
+        let (p, s) = state.set_library_path(&a, false).unwrap();
+        assert!(p.existing_library);
+        assert_eq!(s.libraries.len(), 2);
+        assert_eq!(state.status().unwrap().library_id, id_a);
+
+        // Ineinander liegende Ordner ablehnen, offene Bibliothek bleibt offen.
+        let inner = a.join("Unterordner");
+        fs::create_dir(&inner).unwrap();
+        for bad in [inner.as_path(), dir.path()] {
+            assert!(matches!(
+                state.set_library_path(bad, false),
+                Err(AppError::Library(LibraryError::NestedLibrary(_)))
+            ));
+        }
+        assert_eq!(state.status().unwrap().library_id, id_a);
+
+        let s = state.rename_library(&b, " Arbeit ").unwrap();
+        assert_eq!(s.libraries[1].name, "Arbeit");
+        assert!(state.forget_library(&a).is_err(), "ist geöffnet");
+        assert_eq!(state.forget_library(&b).unwrap().libraries.len(), 1);
+        assert!(b.join(".printvault").is_dir(), "Ordner bleibt");
+    }
+
+    #[test]
+    fn auto_backup_schedule_and_rotation() {
+        let dir = tempfile::tempdir().unwrap();
+        let (root, target) = (dir.path().join("lib"), dir.path().join("sicher"));
+        fs::create_dir(&root).unwrap();
+        fs::create_dir(&target).unwrap();
+        let state = AppState::new(Settings {
+            onboarding_completed: true,
+            ..Settings::default()
+        });
+        state.set_library_path(&root, false).unwrap();
+        let now = Utc::now();
+        assert!(state.auto_backup_due(now).is_none(), "von Hand");
+        assert!(
+            state
+                .update_settings(SettingsPatch {
+                    backup_dir: Some(root.clone()),
+                    ..Default::default()
+                })
+                .is_err(),
+            "nicht in die Bibliothek selbst"
+        );
+        state
+            .update_settings(SettingsPatch {
+                backup_mode: Some(BackupMode::Auto),
+                backup_dir: Some(target.clone()),
+                backup_interval_days: Some(7),
+                backup_keep: Some(2),
+                ..Default::default()
+            })
+            .unwrap();
+        let (lib, to) = state.auto_backup_due(now).expect("noch nie gesichert");
+        assert_eq!(to, target);
+
+        let id = lib.info().library_id.clone();
+        let file = |n: u32| target.join(format!("{n}.zip"));
+        state.record_backup(&id, &target, None).unwrap(); // von Hand, nie gelöscht
+        assert!(state.auto_backup_due(now).is_none());
+        assert!(state
+            .auto_backup_due(now + chrono::Duration::days(8))
+            .is_some());
+        for n in 1..=2 {
+            let (_, old) = state.record_backup(&id, &target, Some(&file(n))).unwrap();
+            assert!(old.is_empty());
+        }
+        let (_, old) = state.record_backup(&id, &target, Some(&file(3))).unwrap();
+        assert_eq!(old, [file(1)]);
     }
 
     #[test]

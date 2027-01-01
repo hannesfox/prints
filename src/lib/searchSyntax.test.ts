@@ -23,10 +23,14 @@ describe("parseSearch", () => {
     expect(parseSearch('"halter kamera"').text).toBe("halter kamera");
   });
 
+  it("kennt OBJ und G-Code", () => {
+    expect(parseSearch("typ:obj typ:g-code").kinds).toEqual(["obj", "gcode"]);
+  });
+
   it("ungültige Werte bleiben Freitext", () => {
-    const p = parseSearch("typ:gcode nach:gestern tag: uhr:12");
+    const p = parseSearch("typ:zip nach:gestern tag: uhr:12");
     expect(p.kinds).toEqual([]);
     expect(p.after).toBeNull();
-    expect(p.text).toBe("typ:gcode nach:gestern tag: uhr:12");
+    expect(p.text).toBe("typ:zip nach:gestern tag: uhr:12");
   });
 });

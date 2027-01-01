@@ -4,8 +4,8 @@ import type { FileKind } from "@/api/types";
 
 export type LibraryFilter = "all" | "favorites" | "recent";
 export type GroupBy = "created" | "updated";
-/** Hauptbereich: Bibliotheksraster oder Duplikat-Übersicht */
-export type MainView = "library" | "duplicates";
+/** Hauptbereich: Bibliotheksraster oder eine der Übersichten */
+export type MainView = "library" | "duplicates" | "statistics" | "trash";
 
 export const MIN_COLUMNS = 3;
 export const MAX_COLUMNS = 10;

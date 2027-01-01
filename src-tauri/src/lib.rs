@@ -23,6 +23,11 @@ use crate::state::AppState;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Muss das erste Plugin sein: Ein zweiter Start (z. B. Klick aufs Symbol,
+        // während Prints im Tray läuft) holt nur das vorhandene Fenster nach vorn.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            tray::show_main_window(app);
+        }))
         .plugin(
             tauri_plugin_log::Builder::new()
                 .targets([
@@ -47,6 +52,7 @@ pub fn run() {
             app.manage(state);
             tasks::on_library_opened(app.handle());
             tasks::ensure_watcher(app.handle());
+            tasks::spawn_maintenance(app.handle());
             // Ohne Tray-Symbol läuft die App normal weiter (z. B. Linux ohne AppIndicator).
             if let Err(e) = tray::setup(app.handle()) {
                 tracing::warn!(error = %e, "Tray-Symbol nicht verfügbar");
@@ -82,6 +88,8 @@ pub fn run() {
             commands::get_version_meta,
             commands::read_model_bytes,
             commands::read_model_mesh,
+            commands::read_toolpath,
+            commands::get_statistics,
             commands::forget_missing_file,
             commands::list_thumbnail_jobs,
             commands::save_rendered_thumbnail,
@@ -121,6 +129,15 @@ pub fn run() {
             commands::find_duplicates,
             commands::import_dropped,
             commands::create_backup,
+            commands::rename_library,
+            commands::forget_library,
+            commands::list_trash,
+            commands::restore_project,
+            commands::purge_project,
+            commands::empty_trash,
+            commands::split_version,
+            commands::set_cover_file,
+            commands::set_cover_image,
             commands::set_ui_language,
         ])
         .build(tauri::generate_context!())

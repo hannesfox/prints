@@ -193,3 +193,16 @@ Kurz und datiert. Abweichungen von CLAUDE.md und nicht dort geregelte Entscheidu
 - **Eigene Seite `docs/guide.html`** mit Installation (Windows, macOS, Linux) und Bedienung in allen 13 Sprachen, verlinkt von `docs/index.html`. Die Namen der Knöpfe stammen aus `src/i18n/*.ts`; ändert sich dort eine Beschriftung, muss die Anleitung mitgezogen werden.
 - **Bilder als eigene Dateien** in `docs/guide/<Sprache>-<Bild>.webp` statt eingebettet: 78 Bilder, zusammen rund 3 MB, geladen werden nur die der gewählten Sprache.
 - **Bei jedem Release** Versionsnummer und Download-Links in beiden Seiten anpassen.
+
+## 2027-01-01 – Bibliotheken, Papierkorb, Sicherung, G-Code, Statistik
+
+- **Immer eine Bibliothek offen.** Weitere stehen nur als Liste (`libraries`: Pfad + Name) in den App-Einstellungen. Überwacht und automatisch gesichert wird nur die offene. Ineinander liegende Bibliotheken werden abgelehnt.
+- **„Zuletzt gelöscht“** (Migration 0007): `projects.deleted_at` statt Löschen der Zeilen; der Ordner wartet in `.printvault/trash/<id>/`. Nach 30 Tagen oder auf Wunsch wird der Verlauf gelöscht, der Ordner kommt in den System-Papierkorb. Bei „Nur aus der Bibliothek entfernen“ bleibt der Ordner liegen und wird ignoriert.
+- **Gleicher Name:** Die Zuordnung über den Dateinamen (8.4) bleibt, weil Slicer so speichern. Statt vorher zu fragen, bietet der Hinweis das Abtrennen an. `split_version` nimmt die neueste Version aus dem alten Verlauf und legt sie als Version 1 eines neuen Projekts ab. Das ist die einzige Ausnahme von „Verlauf ist unveränderlich“; der Inhalt geht nicht verloren.
+- **Automatische Sicherung** löscht nur ZIP-Dateien, die sie selbst angelegt und in `libraryBackups` vermerkt hat. Die letzte Sicherung wird je Bibliotheks-ID gemerkt.
+- **Einzelinstanz** über `tauri-plugin-single-instance`: Zwei Prozesse auf derselben Bibliothek würden Dateien doppelt einsortieren.
+- **Titelbild:** Eigene Bilder verkleinert das Frontend auf höchstens 1024 px; sie liegen in `.printvault/covers/`.
+- **G-Code:** Metadaten aus Kopf (8 MB) und Ende (1 MB) der Datei. Der Viewer zeigt Linien, höchstens 2 Mio. Bahnstücke und nur Außenflächen, wenn die Datei Bahntypen kennt. Die Bahnen in `.bgcode` sind speziell komprimiert (Heatshrink, MeatPack) und werden nicht gelesen. Neue Abhängigkeiten `base64` und `flate2` (waren schon indirekt dabei).
+- **OBJ** gilt wie STL als Millimeter mit Z nach oben, Materialien werden ignoriert.
+- **Statistik ohne Druckprotokoll:** Grundlage sind die Slicer-Angaben der aktuellen Versionen, jede Datei zählt einmal, der Monat ist der des Projekts. G-Code neben einer 3MF mit Gewicht zählt nicht doppelt. Kosten werden nur angezeigt, nicht gespeichert.
+- **Beim Release:** `docs/guide.html` um diese Funktionen ergänzen; der Knopf „Ordner wechseln…“ heißt jetzt „Weitere Bibliothek hinzufügen…“.

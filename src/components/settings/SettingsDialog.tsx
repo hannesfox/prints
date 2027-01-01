@@ -4,6 +4,7 @@ import { useUiStore } from "@/store/ui";
 import { t } from "@/i18n";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { BackupSettings } from "./BackupSettings";
+import { CostSettings } from "./CostSettings";
 import { LanguageSettings } from "./LanguageSettings";
 import { LibraryFolderPicker } from "./LibraryFolderPicker";
 import { SlicerSettings } from "./SlicerSettings";
@@ -29,7 +30,7 @@ export function SettingsDialog() {
   const { settingsOpen, setSettingsOpen } = useUiStore();
   return (
     <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[calc(100vh-3rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t.settings.title}</DialogTitle>
         </DialogHeader>
@@ -44,6 +45,7 @@ export function SettingsDialog() {
             <AppearanceSettings />
             <LanguageSettings />
             <UpdateSettings />
+            <CostSettings />
             <LogsSection />
           </TabsContent>
           <TabsContent value="library" className="space-y-4 pt-3">
