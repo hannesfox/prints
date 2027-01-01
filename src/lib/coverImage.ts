@@ -2,7 +2,7 @@
 const MAX_EDGE = 1024;
 
 /** Verkleinert ein Bild (z. B. ein Handyfoto) und liefert PNG oder JPEG. */
-export async function prepareCoverImage(file: File): Promise<Uint8Array> {
+export async function prepareCoverImage(file: Blob): Promise<Uint8Array> {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();

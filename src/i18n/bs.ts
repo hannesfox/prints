@@ -419,6 +419,8 @@ export const bs: Messages = {
     done: (name: string) => `„${name}“ je sada zaseban projekat`,
   },
   cover: {
+    useView: "Prikaz kao naslovna slika",
+    done: "Naslovna slika promijenjena",
     title: "Naslovna slika",
     useFile: "Koristi kao naslovnu sliku",
     chooseImage: "Odaberi vlastitu sliku…",

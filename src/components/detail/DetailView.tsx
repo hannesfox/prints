@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import type { VersionInfo } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { useExportVersion, useProject, useRestoreVersion, useVersions } from "@/hooks/useDetail";
+import { useSetCover } from "@/hooks/useCover";
 import { useDefaultSlicer, useOpenInSlicer, useOpenVersionInSlicer } from "@/hooks/useSlicers";
 import { errorMessage } from "@/lib/errors";
 import { isMac } from "@/lib/platform";
@@ -30,6 +31,7 @@ export function DetailView() {
   const shown = versions.find((v) => v.id === versionId) ?? head;
   const compared = compareIds.map((id) => versions.find((v) => v.id === id)).filter((v): v is VersionInfo => !!v);
 
+  const cover = useSetCover(projectId ?? "");
   const restore = useRestoreVersion();
   const exportVersion = useExportVersion();
   const [toRestore, setToRestore] = useState<VersionInfo | null>(null);
@@ -106,7 +108,7 @@ export function DetailView() {
                   onClose={() => selectVersion(null)}
                 />
               )}
-              <ModelViewer versionId={shown?.id ?? null} kind={file?.kind ?? null} />
+              <ModelViewer versionId={shown?.id ?? null} kind={file?.kind ?? null} onCapture={(view) => cover.mutate({ view })} />
             </>
           )}
         </div>

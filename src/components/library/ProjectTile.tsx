@@ -83,8 +83,12 @@ export const ProjectTile = memo(function ProjectTile({ project, dateField }: Pro
       className="group flex min-w-0 flex-col gap-1.5 rounded-xl text-left outline-none"
       aria-label={project.name}
       aria-current={selected || undefined}
-      onClick={() => {
-        select();
+      onClick={(e) => {
+        if (e.detail > 0) {
+          // Mit der Maus geöffnet: nach dem Zurückkommen keinen Auswahlrahmen zeigen.
+          e.currentTarget.blur();
+          useUiStore.getState().setSelectedId(null);
+        } else select();
         useUiStore.getState().setHoverId(null);
         useDetailStore.getState().open(project.id);
       }}

@@ -410,6 +410,8 @@ export const pl: Messages = {
     done: (name: string) => `„${name}” jest teraz osobnym projektem`,
   },
   cover: {
+    useView: "Widok jako okładka",
+    done: "Zmieniono okładkę",
     title: "Obraz okładki",
     useFile: "Użyj jako okładki",
     chooseImage: "Wybierz własny obraz…",

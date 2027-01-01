@@ -401,6 +401,8 @@ export const it: Messages = {
     done: (name: string) => `«${name}» ora è un progetto separato`,
   },
   cover: {
+    useView: "Vista come copertina",
+    done: "Immagine di copertina modificata",
     title: "Immagine di copertina",
     useFile: "Usa come immagine di copertina",
     chooseImage: "Scegli un'immagine…",

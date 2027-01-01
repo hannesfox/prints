@@ -406,6 +406,8 @@ export const de = {
     done: (name: string) => `„${name}“ ist jetzt ein eigenes Projekt`,
   },
   cover: {
+    useView: "Ansicht als Titelbild",
+    done: "Titelbild geändert",
     title: "Titelbild",
     useFile: "Als Titelbild verwenden",
     chooseImage: "Eigenes Bild wählen…",

@@ -384,6 +384,8 @@ export const zh: Messages = {
     done: (name: string) => `“${name}”现在是独立项目`,
   },
   cover: {
+    useView: "将当前视图设为封面",
+    done: "封面图片已更改",
     title: "封面图片",
     useFile: "用作封面图片",
     chooseImage: "选择自己的图片…",

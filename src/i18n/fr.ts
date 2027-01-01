@@ -407,6 +407,8 @@ export const fr: Messages = {
     done: (name: string) => `« ${name} » est désormais un projet séparé`,
   },
   cover: {
+    useView: "Vue comme couverture",
+    done: "Image de couverture modifiée",
     title: "Image de couverture",
     useFile: "Utiliser comme image de couverture",
     chooseImage: "Choisir une image…",

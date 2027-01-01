@@ -405,6 +405,8 @@ export const uk: Messages = {
     done: (name: string) => `«${name}» тепер окремий проєкт`,
   },
   cover: {
+    useView: "Вигляд як обкладинка",
+    done: "Обкладинку змінено",
     title: "Обкладинка",
     useFile: "Використати як обкладинку",
     chooseImage: "Вибрати власне зображення…",

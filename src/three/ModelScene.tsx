@@ -1,8 +1,8 @@
 // Gemeinsame 3D-Szene: Licht, Druckbett-Raster, Kamera-Einpassung, OrbitControls.
-import { useEffect, useMemo } from "react";
+import { type RefObject, useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Grid, OrbitControls } from "@react-three/drei";
-import { type Camera, type Object3D, PerspectiveCamera, Vector3 } from "three";
+import { type Camera, type Group, type Object3D, PerspectiveCamera, Vector3 } from "three";
 import type { ViewPreset } from "@/store/detail";
 import type { CameraLink, LinkedView } from "./cameraLink";
 import { cloneForViewer, disposeMaterials, type LoadedModel, setWireframe } from "./loaders";
@@ -74,6 +74,34 @@ function Spin({ target }: { target: Object3D }) {
   return null;
 }
 
+/** Nimmt die aktuelle Ansicht ohne Druckbett-Raster auf. */
+export type CaptureView = () => HTMLCanvasElement;
+
+function Capture({ target, grid }: { target: RefObject<CaptureView | null>; grid: RefObject<Group | null> }) {
+  const { gl, scene, camera, invalidate } = useThree();
+  useEffect(() => {
+    target.current = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = gl.domElement.width;
+      canvas.height = gl.domElement.height;
+      if (grid.current) grid.current.visible = false;
+      try {
+        // Sofort kopieren: WebGL verwirft das Bild nach diesem Arbeitsschritt.
+        gl.render(scene, camera);
+        canvas.getContext("2d")?.drawImage(gl.domElement, 0, 0);
+      } finally {
+        if (grid.current) grid.current.visible = true;
+        invalidate();
+      }
+      return canvas;
+    };
+    return () => {
+      target.current = null;
+    };
+  }, [camera, gl, grid, invalidate, scene, target]);
+  return null;
+}
+
 export interface ModelSceneProps {
   model: LoadedModel;
   view?: ViewPreset;
@@ -86,12 +114,14 @@ export interface ModelSceneProps {
   dark?: boolean;
   link?: CameraLink;
   onReset?: () => void;
+  captureRef?: RefObject<CaptureView | null>;
 }
 
-export function ModelScene({ model, view = "iso", viewNonce = 0, wireframe = false, spin = false, grid = true, dark = false, link, onReset }: ModelSceneProps) {
+export function ModelScene({ model, view = "iso", viewNonce = 0, wireframe = false, spin = false, grid = true, dark = false, link, onReset, captureRef }: ModelSceneProps) {
   const object = useMemo(() => cloneForViewer(model), [model]);
   useEffect(() => () => disposeMaterials(object), [object]);
   const r = model.radius;
+  const gridRef = useRef<Group>(null);
 
   return (
     <Canvas
@@ -109,22 +139,25 @@ export function ModelScene({ model, view = "iso", viewNonce = 0, wireframe = fal
       <Wireframe object={object} on={wireframe} />
       {spin && <Spin target={object} />}
       {grid && (
-        <Grid
-          infiniteGrid
-          cellSize={10}
-          sectionSize={50}
-          cellThickness={0.6}
-          sectionThickness={1}
-          cellColor={dark ? "#3a3f46" : "#d4d8dd"}
-          sectionColor={dark ? "#4b525b" : "#b9bfc6"}
-          fadeDistance={Math.max(r * 12, 300)}
-          fadeStrength={1.5}
-          position={[0, -0.01, 0]}
-        />
+        <group ref={gridRef}>
+          <Grid
+            infiniteGrid
+            cellSize={10}
+            sectionSize={50}
+            cellThickness={0.6}
+            sectionThickness={1}
+            cellColor={dark ? "#3a3f46" : "#d4d8dd"}
+            sectionColor={dark ? "#4b525b" : "#b9bfc6"}
+            fadeDistance={Math.max(r * 12, 300)}
+            fadeStrength={1.5}
+            position={[0, -0.01, 0]}
+          />
+        </group>
       )}
       <OrbitControls makeDefault enableDamping={!spin} enabled={!spin} />
       <FitCamera model={model} view={view} nonce={viewNonce} />
       {link && <Link link={link} />}
+      {captureRef && <Capture target={captureRef} grid={gridRef} />}
     </Canvas>
   );
 }

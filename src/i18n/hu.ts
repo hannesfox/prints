@@ -395,6 +395,8 @@ export const hu: Messages = {
     done: (name: string) => `„${name}” mostantól külön projekt`,
   },
   cover: {
+    useView: "Nézet borítóképként",
+    done: "Borítókép módosítva",
     title: "Borítókép",
     useFile: "Használat borítóképként",
     chooseImage: "Saját kép választása…",

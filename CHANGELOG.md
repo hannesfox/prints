@@ -9,7 +9,7 @@ Alle nennenswerten Änderungen an Prints. Format angelehnt an [Keep a Changelog]
 - **Mehrere Bibliotheken** (z. B. privat und Firma): oben in der Seitenleiste umschalten, in den Einstellungen benennen oder aus der Liste nehmen. Jede hat eigenen Ordner, Verlauf, Tags und Alben.
 - **Automatische Sicherung:** in den Einstellungen zwischen „Manuell“ und „Automatisch“ wählen, mit Ordner, Häufigkeit und Anzahl.
 - **Zuletzt gelöscht:** Gelöschte oder entfernte Projekte lassen sich 30 Tage lang samt Verlauf wiederherstellen.
-- **Titelbild** je Projekt wählen: eine bestimmte Datei, ein eigenes Foto oder automatisch.
+- **Titelbild** je Projekt wählen: eine bestimmte Datei, ein eigenes Foto, die aktuelle 3D-Ansicht oder automatisch.
 - **G-Code** (`.gcode`, `.gco`, `.bgcode`) mit Druckzeit, Gewicht, Filament, Drucker, Vorschaubild und 3D-Ansicht der Druckbahnen (Binär-G-Code ohne 3D-Ansicht).
 - **OBJ** mit Vorschaubild, 3D-Ansicht und Maßen.
 - **Materialkosten und Statistik:** Filamentpreise in den Einstellungen, Kosten in der Detailansicht, Auswertung nach Monat, Material und Drucker.
@@ -19,6 +19,7 @@ Alle nennenswerten Änderungen an Prints. Format angelehnt an [Keep a Changelog]
 
 ### Behoben
 - Prints läuft nicht mehr doppelt: Ein zweiter Start holt das offene Fenster nach vorne.
+- Nach dem Zurückkommen aus der Detailansicht bleibt kein blauer Rahmen mehr um ein mit der Maus geöffnetes Projekt.
 - Landet eine neue Datei wegen gleichen Namens im falschen Projekt, legt „Als eigenes Projekt ablegen“ sie getrennt ab (im Hinweis oder im Menü der neuesten Version).
 
 ## [0.5.1] – 2026-12-25

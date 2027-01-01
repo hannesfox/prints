@@ -417,6 +417,8 @@ export const cs: Messages = {
     done: (name: string) => `„${name}“ je nyní samostatný projekt`,
   },
   cover: {
+    useView: "Pohled jako titulní obrázek",
+    done: "Titulní obrázek změněn",
     title: "Titulní obrázek",
     useFile: "Použít jako titulní obrázek",
     chooseImage: "Vybrat vlastní obrázek…",

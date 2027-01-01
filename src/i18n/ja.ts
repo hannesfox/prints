@@ -394,6 +394,8 @@ export const ja: Messages = {
     done: (name: string) => `「${name}」を別のプロジェクトにしました`,
   },
   cover: {
+    useView: "この表示をカバーに",
+    done: "カバー画像を変更しました",
     title: "カバー画像",
     useFile: "カバー画像に使用",
     chooseImage: "画像を選択…",

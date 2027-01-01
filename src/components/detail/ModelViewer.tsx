@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { Loader2, TriangleAlert } from "lucide-react";
 import type { FileKind } from "@/api/types";
 import { useModel } from "@/hooks/useDetail";
@@ -8,7 +8,7 @@ import { LARGE_TRIANGLES, plateModel } from "@/three/loaders";
 import { CrashNotice } from "@/components/error/CrashNotice";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { PlateTabs } from "./PlateTabs";
-import { ModelScene } from "@/three/ModelScene";
+import { type CaptureView, ModelScene } from "@/three/ModelScene";
 import type { ViewPreset } from "@/store/detail";
 import { numberLocale, t } from "@/i18n";
 import { ViewerToolbar } from "./ViewerToolbar";
@@ -18,6 +18,8 @@ interface Props {
   kind: FileKind | null;
   link?: CameraLink;
   toolbar?: boolean;
+  /** Gesetzt = Knopf „Ansicht als Titelbild“ */
+  onCapture?: (view: HTMLCanvasElement) => void;
 }
 
 function Notice({ icon, text }: { icon: ReactNode; text: string }) {
@@ -29,7 +31,8 @@ function Notice({ icon, text }: { icon: ReactNode; text: string }) {
   );
 }
 
-function Viewer({ versionId, kind, link, toolbar = true }: Props) {
+function Viewer({ versionId, kind, link, toolbar = true, onCapture }: Props) {
+  const capture = useRef<CaptureView>(null);
   const { data: model, isLoading, error } = useModel(versionId, kind);
   const [view, setView] = useState<ViewPreset>("iso");
   const [nonce, setNonce] = useState(0);
@@ -65,6 +68,7 @@ function Viewer({ versionId, kind, link, toolbar = true }: Props) {
         wireframe={wireframe}
         dark={dark}
         link={link}
+        captureRef={capture}
         onReset={() => setNonce((n) => n + 1)}
       />
       {toolbar && (
@@ -77,6 +81,7 @@ function Viewer({ versionId, kind, link, toolbar = true }: Props) {
             }}
             wireframe={wireframe}
             onWireframe={kind === "gcode" ? undefined : setWireframe}
+            onCapture={onCapture && (() => capture.current && onCapture(capture.current()))}
           />
         </div>
       )}

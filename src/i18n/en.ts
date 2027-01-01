@@ -394,6 +394,8 @@ export const en: Messages = {
     done: (name: string) => `“${name}” is now a separate project`,
   },
   cover: {
+    useView: "Use view as cover",
+    done: "Cover image changed",
     title: "Cover image",
     useFile: "Use as cover image",
     chooseImage: "Choose your own image…",

@@ -400,6 +400,8 @@ export const es: Messages = {
     done: (name: string) => `«${name}» es ahora un proyecto aparte`,
   },
   cover: {
+    useView: "Vista como portada",
+    done: "Imagen de portada cambiada",
     title: "Imagen de portada",
     useFile: "Usar como imagen de portada",
     chooseImage: "Elegir una imagen propia…",

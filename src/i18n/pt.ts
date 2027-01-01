@@ -402,6 +402,8 @@ export const pt: Messages = {
     done: (name: string) => `“${name}” agora é um projeto separado`,
   },
   cover: {
+    useView: "Vista como capa",
+    done: "Imagem de capa alterada",
     title: "Imagem de capa",
     useFile: "Usar como imagem de capa",
     chooseImage: "Escolher uma imagem…",
