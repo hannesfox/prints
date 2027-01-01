@@ -2,7 +2,7 @@ import { lazy, memo, Suspense, useEffect, useRef, useState } from "react";
 import { Box, Heart } from "lucide-react";
 import { thumbnailUrl } from "@/api/commands";
 import type { ProjectSummary } from "@/api/types";
-import { formatPrintTime, formatWeight } from "@/lib/format";
+import { formatPrintTime } from "@/lib/format";
 import { tileDate } from "@/lib/grouping";
 import { cn } from "@/lib/utils";
 import { useDetailStore } from "@/store/detail";
@@ -70,19 +70,10 @@ function useHoverLive(project: ProjectSummary) {
   return { live, onPointerEnter, onPointerLeave };
 }
 
-/** Druckzeit und Gewicht, soweit der Slicer sie angibt. */
-function PrintFacts({ project }: { project: ProjectSummary }) {
-  const facts = [
-    project.printTimeS ? formatPrintTime(project.printTimeS) : null,
-    project.weightG ? formatWeight(project.weightG, project.weightEstimated) : null,
-  ].filter(Boolean);
-  if (facts.length === 0) return null;
-  const text = facts.join(" · ");
-  return (
-    <p className="truncate text-xs font-medium tabular-nums" title={text}>
-      {text}
-    </p>
-  );
+/** Druckzeit, soweit der Slicer sie angibt (Gewicht bewusst nur in den Details). */
+function PrintTime({ seconds }: { seconds: number | null }) {
+  if (!seconds) return null;
+  return <p className="truncate text-xs font-medium tabular-nums">{formatPrintTime(seconds)}</p>;
 }
 
 const badge = "rounded-md bg-background/80 px-1.5 py-0.5 text-[10px] leading-none font-semibold backdrop-blur-sm";
@@ -158,7 +149,7 @@ export const ProjectTile = memo(function ProjectTile({ project, dateField }: Pro
           {project.name}
         </p>
         <p className="text-xs text-muted-foreground">{tileDate(project[dateField])}</p>
-        <PrintFacts project={project} />
+        <PrintTime seconds={project.printTimeS} />
       </div>
     </button>
     </ProjectContextMenu>
